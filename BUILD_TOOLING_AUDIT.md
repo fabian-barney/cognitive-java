@@ -2,7 +2,7 @@
 
 ## Maintenance refresh — 2026-11-21
 
-Issue #134 selects JToon 3.0.1 and Jackson BOM 3.3.0 while retaining
+Issue #134 selects JToon 3.0.2 and Jackson BOM 3.3.0 while retaining
 Java 21 consumers. JToon no longer resolves Blackbird, whose Java 25 floor
 blocked the previous BOM update. Maven and Gradle runtime trees must retain
 this Java 21-compatible intersection. Error Prone 2.53.0 and NullAway 0.14.4

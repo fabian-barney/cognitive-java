@@ -7,7 +7,7 @@ the published 1.0.0 contract remains documented in MIGRATING.md.
 
 ## Runtime and build compatibility
 
-Support full JDK 21 and 25 with Java 21 bytecode. JToon 3.0.1 requires Java 21,
+Support full JDK 21 and 25 with Java 21 bytecode. JToon 3.0.2 requires Java 21,
 Jackson 3.3.0 requires Java 17, and JSpecify 1.0.1 requires Java 8. Their runtime
 constraint intersection is Java 21 or newer. Error Prone requires a build JDK >=21.
 Java 17 retirement is intentional project policy; it is not universally EOL.
@@ -22,7 +22,7 @@ plugin prereleases are excluded; Java 27 remains unverified.
 
 | Component | Version | Decision |
 | --- | --- | --- |
-| JToon | 3.0.1 | Current Java 21 line; review v2 TOON semantics |
+| JToon | 3.0.2 | Current Java 21 line; review v2 TOON semantics |
 | Jackson BOM / implementations | 3.3.0 | One implementation family shared with JToon |
 | Jackson annotations | 2.23 | Shared upstream namespace intentionally remains com.fasterxml.jackson |
 | Woodstox / stax2-api | 7.3.0 / 4.3.2 | Explicitly align Maven and Gradle XML runtimes |
