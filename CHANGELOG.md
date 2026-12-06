@@ -22,7 +22,7 @@
 - Quality gates that were skipped before now run. They may report existing violations and fail the build, and
   their JUnit reports may appear in a module's `target/cognitive-java/` rather than the root's. Run the gate
   locally before upgrading, and fix the reported methods rather than raising thresholds. Plugin configuration is
-  unchanged. `MIGRATING.md` lists the build setups that now analyze code instead of skipping.
+  unchanged.
 
 ## 2.0.2 - 2026-11-15
 

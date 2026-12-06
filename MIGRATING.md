@@ -1,32 +1,5 @@
 # Migration guide
 
-## Migrating from 2.0.2 to the next release (unreleased)
-
-The Maven plugin no longer skips the `check` goal silently when the build's root folder is not a project in the
-build (#137). Configuration names, defaults, thresholds, and report formats are unchanged, and no parameter was added.
-Every build that binds the goal now either analyzes code or fails.
-
-These build setups used to skip the check and pass, and now analyze code:
-
-- `mvn -pl <module> verify` without `-am`, with or without a root `.mvn/` directory: the module folder is analyzed,
-  and reports go to `<module>/target/cognitive-java/`.
-- `mvn verify` started in a module folder, or `mvn -f <module>/pom.xml verify`, under a root `.mvn/` directory: the
-  module folder is analyzed.
-- Sibling modules selected without their root project, such as `mvn -pl core,cli verify`: each module folder is
-  analyzed on its own, with one report per module.
-- A root build in which the root project does not bind the goal but modules do, such as a plain aggregator whose
-  `backend` module binds it: each binding module folder is analyzed.
-- A Maven project in a subfolder of a repository whose `.mvn/` directory sits above it: the project folder is
-  analyzed.
-
-These setups keep their behavior: a root build whose root project binds the goal analyzes the root folder once, and
-`mvn -pl <module> -am verify` still analyzes the root folder, because the root project joins the build.
-
-Before upgrading, run each gate locally with the new version. Gates that were skipped may now report existing
-violations; fix the reported methods rather than raising thresholds. Update CI steps that collect
-`target/cognitive-java/` reports when the report moves to a module folder. The build log now names the analyzed
-folder, and names the covering project for each skipped module.
-
 ## Migrating from 2.0.0 to 2.0.2 (2026-11-15)
 
 Update CLI filenames, Maven coordinates, and the Gradle plugin version to
