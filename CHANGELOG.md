@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Fixed
+
+- The Maven plugin no longer skips the check silently in builds whose root folder is not a project in the build
+  (#137). Before, only the project whose folder matched Maven's build root (`multiModuleProjectDirectory`) ran
+  the check. A build that selected a module with `-pl`, or that started in a module folder under a root `.mvn/`,
+  analyzed nothing and passed with no message. Now the check analyzes the folder of each top-most project in the
+  build that binds the goal, and logs at INFO which project covers a skipped module.
+  - A root build still analyzes the root folder once, and `-pl <module> -am` still analyzes the root folder,
+    because the root project joins the build.
+  - `-pl <module>`, and a build started in the module folder, analyze that module and write reports under its
+    `target/cognitive-java/`, with or without a root `.mvn/`.
+  - Sibling modules selected without their root project, such as `-pl core,cli`, are analyzed one by one, with one
+    report per module.
+  - A root build in which only a module binds the goal now analyzes that module.
+
+### Upgrade notes
+
+- Quality gates that were skipped before now run. They may report existing violations and fail the build, and
+  their JUnit reports may appear in a module's `target/cognitive-java/` rather than the root's. Run the gate
+  locally before upgrading, and fix the reported methods rather than raising thresholds. Plugin configuration is
+  unchanged. `MIGRATING.md` lists the build setups that now analyze code instead of skipping.
+
 ## 2.0.2 - 2026-11-15
 
 ### Fixed

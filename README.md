@@ -272,6 +272,23 @@ Equivalent properties are available:
 
 Published releases do not require custom `<pluginRepositories>` entries or consumer-side authentication.
 
+### Analyzed folder in multi-module builds
+
+The `check` goal analyzes the folder of a project in the build, including the folders of its modules. A project is
+skipped, with an INFO message naming the project that covers it, when an enclosing project in the same build runs
+the goal in the same phase. A root `.mvn/` directory does not change what is analyzed.
+
+| Build | Analyzed folder | JUnit report |
+| --- | --- | --- |
+| `mvn verify` in the root folder | The root folder, once | `target/cognitive-java/` |
+| `mvn -pl backend verify`, or `mvn verify` in `backend/` | `backend/` | `backend/target/cognitive-java/` |
+| `mvn -pl core,cli verify` | `core/` and `cli/`, one analysis each | One report in each module |
+| `mvn -pl backend -am verify` | The root folder, because the root project joins the build | `target/cognitive-java/` |
+| `mvn verify` in the root folder, with only `backend` binding the goal | `backend/` | `backend/target/cognitive-java/` |
+
+Relative `output`, `junitReport`, `sourceRoots`, and `excludes` values are relative to the analyzed folder. Running
+`mvn cognitive-java:check` directly analyzes the folder of the project Maven runs it in.
+
 ## Exit Codes
 
 - `0` success, threshold respected

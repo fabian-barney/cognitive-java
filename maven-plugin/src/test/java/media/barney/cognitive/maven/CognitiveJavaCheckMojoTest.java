@@ -3,8 +3,14 @@ package media.barney.cognitive.maven;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Build;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
+import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.descriptor.MojoDescriptor;
+import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
@@ -28,23 +34,158 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CognitiveJavaCheckMojoTest {
 
+    private static final String PLUGIN_GROUP_ID = "media.barney";
+    private static final String PLUGIN_ARTIFACT_ID = "cognitive-java-maven-plugin";
+
     @TempDir
     Path tempDir;
 
     @Test
-    void skipsNonRootProject() throws Exception {
+    void rootBuildAnalyzesRootFolderOnceAndModulesDefer() throws Exception {
         Path root = tempDir.resolve("root");
-        Path module = root.resolve("module-a");
-        Files.createDirectories(module);
+        Path moduleA = root.resolve("module-a");
+        Path moduleB = root.resolve("module-b");
+        MavenProject rootProject = project(root, "root", binding(null));
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
+        MavenProject moduleBProject = project(moduleB, "module-b", binding(null));
+        List<MavenProject> reactor = List.of(rootProject, moduleAProject, moduleBProject);
+
+        RecordingRunner rootRunner = execute(reactor, rootProject, lifecycleExecution("verify"));
+        RecordingLog moduleALog = new RecordingLog();
+        RecordingRunner moduleARunner = execute(reactor, moduleAProject, lifecycleExecution("verify"), moduleALog);
+        RecordingRunner moduleBRunner = execute(reactor, moduleBProject, lifecycleExecution("verify"));
+
+        assertTrue(rootRunner.invoked);
+        assertEquals(root, rootRunner.projectRoot);
+        assertFalse(moduleARunner.invoked);
+        assertFalse(moduleBRunner.invoked);
+        assertEquals(List.of("Skipping cognitive-java check for module-a: root analyzes " + root + " in this build"),
+                moduleALog.infoMessages);
+    }
+
+    @Test
+    void selectedModuleAnalyzesItsOwnFolderWhenRootIsNotInTheBuild() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
+
+        RecordingRunner runner = execute(List.of(moduleAProject), moduleAProject, lifecycleExecution("verify"));
+
+        assertTrue(runner.invoked);
+        assertEquals(moduleA, runner.projectRoot);
+        assertEquals(moduleA.resolve("target/cognitive-java/TEST-cognitive-java.xml").toString(),
+                runner.args[runner.args.length - 1]);
+    }
+
+    @Test
+    void analysisRootIgnoresMultiModuleProjectDirectory() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root"), project(module, "module-a")), root));
-        setField(mojo, "project", project(module, "module-a"));
-
+        bind(mojo, List.of(moduleAProject), moduleAProject, root, lifecycleExecution("verify"));
         mojo.execute();
 
+        assertEquals(moduleA, runner.projectRoot);
+    }
+
+    @Test
+    void selectedSiblingModulesAnalyzeTheirOwnFolders() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        Path moduleB = root.resolve("module-b");
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
+        MavenProject moduleBProject = project(moduleB, "module-b", binding(null));
+        List<MavenProject> reactor = List.of(moduleAProject, moduleBProject);
+
+        RecordingRunner moduleARunner = execute(reactor, moduleAProject, lifecycleExecution("verify"));
+        RecordingRunner moduleBRunner = execute(reactor, moduleBProject, lifecycleExecution("verify"));
+
+        assertEquals(moduleA, moduleARunner.projectRoot);
+        assertEquals(moduleB, moduleBRunner.projectRoot);
+    }
+
+    @Test
+    void enclosingProjectWithoutBindingDoesNotCoverModule() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path backend = root.resolve("backend");
+        MavenProject rootProject = project(root, "root");
+        MavenProject backendProject = project(backend, "backend", binding(null));
+
+        RecordingRunner runner = execute(List.of(rootProject, backendProject), backendProject, lifecycleExecution("verify"));
+
+        assertEquals(backend, runner.projectRoot);
+    }
+
+    @Test
+    void enclosingProjectBindingAnotherPhaseDoesNotCoverModule() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        MavenProject rootProject = project(root, "root", binding("validate"));
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
+
+        RecordingRunner runner = execute(List.of(rootProject, moduleAProject), moduleAProject, lifecycleExecution(null));
+
+        assertEquals(moduleA, runner.projectRoot);
+    }
+
+    @Test
+    void enclosingProjectBindingTheSameExplicitPhaseCoversModule() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        MavenProject rootProject = project(root, "root", binding("validate"));
+        MavenProject moduleAProject = project(moduleA, "module-a", binding("validate"));
+
+        RecordingRunner runner = execute(List.of(rootProject, moduleAProject), moduleAProject,
+                lifecycleExecution("validate"));
+
         assertFalse(runner.invoked);
+    }
+
+    @Test
+    void enclosingProjectBindingOtherGoalsOrPluginsDoesNotCoverModule() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        Plugin otherPlugin = plugin("media.barney", "crap-java-maven-plugin", execution(null, "check"));
+        Plugin otherGoal = plugin(PLUGIN_GROUP_ID, PLUGIN_ARTIFACT_ID, execution(null, "help"));
+        MavenProject rootProject = project(root, "root", otherPlugin, otherGoal);
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
+
+        RecordingRunner runner = execute(List.of(rootProject, moduleAProject), moduleAProject, lifecycleExecution("verify"));
+
+        assertEquals(moduleA, runner.projectRoot);
+    }
+
+    @Test
+    void nestedModuleNamesTopMostCoveringProject() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path parent = root.resolve("parent");
+        Path child = parent.resolve("child");
+        MavenProject rootProject = project(root, "root", binding(null));
+        MavenProject parentProject = project(parent, "parent", binding(null));
+        MavenProject childProject = project(child, "child", binding(null));
+        RecordingLog log = new RecordingLog();
+
+        RecordingRunner runner = execute(List.of(childProject, parentProject, rootProject), childProject,
+                lifecycleExecution("verify"), log);
+
+        assertFalse(runner.invoked);
+        assertEquals(List.of("Skipping cognitive-java check for child: root analyzes " + root + " in this build"),
+                log.infoMessages);
+    }
+
+    @Test
+    void commandLineInvocationAnalyzesTheProjectItRunsIn() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path moduleA = root.resolve("module-a");
+        MavenProject rootProject = project(root, "root", binding(null));
+        MavenProject moduleAProject = project(moduleA, "module-a", binding(null));
+
+        RecordingRunner runner = execute(List.of(rootProject, moduleAProject), moduleAProject, commandLineExecution());
+
+        assertEquals(moduleA, runner.projectRoot);
     }
 
     @Test
@@ -54,8 +195,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
 
         mojo.execute();
 
@@ -78,8 +218,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "format", "json");
         setField(mojo, "agent", true);
         setField(mojo, "failuresOnly", "false");
@@ -112,8 +251,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "excludesProperty", "module-a/**, module-b/**");
         setField(mojo, "excludes", List.of("**/custom/**"));
         setField(mojo, "excludeClassesProperty", ".*MapperImpl$, demo.Name{1\\,3}$, demo.\\d+$, trailing\\");
@@ -163,8 +301,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "sourceRootsProperty", "src/custom/java");
         setField(mojo, "sourceRoots", List.of("module-a/generated/java"));
 
@@ -191,8 +328,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "junit", "false");
 
         mojo.execute();
@@ -207,8 +343,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingRunner runner = new RecordingRunner();
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "output", Path.of("target/cognitive-java/report.json").toFile());
         setField(mojo, "junitReport", Path.of("target/cognitive-java/custom-junit.xml").toFile());
 
@@ -227,21 +362,6 @@ class CognitiveJavaCheckMojoTest {
     }
 
     @Test
-    void fallsBackToProjectBasedirWhenSessionHasNoMultiModuleRoot() throws Exception {
-        Path root = tempDir.resolve("root");
-        Files.createDirectories(root);
-
-        RecordingRunner runner = new RecordingRunner();
-        CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), null));
-        setField(mojo, "project", project(root, "root"));
-
-        mojo.execute();
-
-        assertEquals(root, runner.projectRoot);
-    }
-
-    @Test
     void loggerStreamsCarryUserVisibleOutputWithoutWritingDirectlyToSystemStreams() throws Exception {
         Path root = tempDir.resolve("root");
         Files.createDirectories(root);
@@ -251,8 +371,7 @@ class CognitiveJavaCheckMojoTest {
         runner.stderrLine = "diagnostic";
         RecordingLog log = new RecordingLog();
         CognitiveJavaCheckMojo mojo = mojo(runner, log);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
 
         ByteArrayOutputStream systemOut = new ByteArrayOutputStream();
         ByteArrayOutputStream systemErr = new ByteArrayOutputStream();
@@ -267,7 +386,7 @@ class CognitiveJavaCheckMojoTest {
             System.setErr(originalErr);
         }
 
-        assertEquals(List.of("primary report"), log.infoMessages);
+        assertEquals(List.of("Analyzing " + root + " with cognitive-java", "primary report"), log.infoMessages);
         assertEquals(List.of("diagnostic"), log.warnMessages);
         assertEquals("", utf8(systemOut));
         assertEquals("", utf8(systemErr));
@@ -281,8 +400,7 @@ class CognitiveJavaCheckMojoTest {
         RecordingRunner runner = new RecordingRunner();
         runner.exitCode = 2;
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
 
         MojoFailureException ex = assertThrows(MojoFailureException.class, mojo::execute);
 
@@ -297,8 +415,7 @@ class CognitiveJavaCheckMojoTest {
         RecordingRunner runner = new RecordingRunner();
         runner.exitCode = 1;
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
 
@@ -311,8 +428,7 @@ class CognitiveJavaCheckMojoTest {
         Files.createDirectories(root);
 
         CognitiveJavaCheckMojo mojo = mojo(new RecordingRunner());
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "junit", "sometimes");
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
@@ -326,8 +442,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingLog log = new RecordingLog();
         CognitiveJavaCheckMojo mojo = realMojo(log);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "format", "yaml");
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
@@ -343,8 +458,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingLog log = new RecordingLog();
         CognitiveJavaCheckMojo mojo = realMojo(log);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "threshold", "zero");
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
@@ -360,8 +474,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingLog log = new RecordingLog();
         CognitiveJavaCheckMojo mojo = realMojo(log);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "failuresOnly", "sometimes");
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
@@ -377,8 +490,7 @@ class CognitiveJavaCheckMojoTest {
 
         RecordingLog log = new RecordingLog();
         CognitiveJavaCheckMojo mojo = realMojo(log);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
         setField(mojo, "output", Path.of("..", "outside.txt").toFile());
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
@@ -395,8 +507,7 @@ class CognitiveJavaCheckMojoTest {
         RecordingRunner runner = new RecordingRunner();
         runner.failure = new IllegalStateException("boom");
         CognitiveJavaCheckMojo mojo = mojo(runner);
-        setField(mojo, "session", session(List.of(project(root, "root")), root));
-        setField(mojo, "project", project(root, "root"));
+        bindSingleProject(mojo, root);
 
         MojoExecutionException ex = assertThrows(MojoExecutionException.class, mojo::execute);
 
@@ -433,14 +544,93 @@ class CognitiveJavaCheckMojoTest {
         return session;
     }
 
-    private static MavenProject project(Path basedir, String artifactId) {
+    private static MavenProject project(Path basedir, String artifactId, Plugin... plugins) {
         MavenProject project = new MavenProject();
         project.setArtifactId(artifactId);
         project.setFile(basedir.resolve("pom.xml").toFile());
+        Build build = new Build();
+        for (Plugin plugin : plugins) {
+            build.addPlugin(plugin);
+        }
+        project.getModel().setBuild(build);
         return project;
     }
 
-    private static void setField(Object target, String name, Object value) throws Exception {
+    private static Plugin binding(@Nullable String phase) {
+        return plugin(PLUGIN_GROUP_ID, PLUGIN_ARTIFACT_ID, execution(phase, "check"));
+    }
+
+    private static Plugin plugin(String groupId, String artifactId, PluginExecution execution) {
+        Plugin plugin = new Plugin();
+        plugin.setGroupId(groupId);
+        plugin.setArtifactId(artifactId);
+        plugin.addExecution(execution);
+        return plugin;
+    }
+
+    private static PluginExecution execution(@Nullable String phase, String goal) {
+        PluginExecution execution = new PluginExecution();
+        execution.setId("default");
+        execution.setPhase(phase);
+        execution.setGoals(List.of(goal));
+        return execution;
+    }
+
+    private static MojoExecution lifecycleExecution(@Nullable String phase) {
+        Plugin plugin = new Plugin();
+        plugin.setGroupId(PLUGIN_GROUP_ID);
+        plugin.setArtifactId(PLUGIN_ARTIFACT_ID);
+        MojoExecution execution = new MojoExecution(plugin, "check", "default");
+        execution.setLifecyclePhase(phase);
+        return execution;
+    }
+
+    private static MojoExecution commandLineExecution() {
+        PluginDescriptor pluginDescriptor = new PluginDescriptor();
+        pluginDescriptor.setGroupId(PLUGIN_GROUP_ID);
+        pluginDescriptor.setArtifactId(PLUGIN_ARTIFACT_ID);
+        MojoDescriptor mojoDescriptor = new MojoDescriptor();
+        mojoDescriptor.setGoal("check");
+        mojoDescriptor.setPluginDescriptor(pluginDescriptor);
+        return new MojoExecution(mojoDescriptor, "default-cli", MojoExecution.Source.CLI);
+    }
+
+    private static void bindSingleProject(CognitiveJavaCheckMojo mojo, Path root) throws Exception {
+        MavenProject project = project(root, "root", binding(null));
+        bind(mojo, List.of(project), project, root, lifecycleExecution("verify"));
+    }
+
+    private static void bind(
+            CognitiveJavaCheckMojo mojo,
+            List<MavenProject> reactor,
+            MavenProject project,
+            @Nullable Path multiModuleRoot,
+            MojoExecution execution
+    ) throws Exception {
+        setField(mojo, "session", session(reactor, multiModuleRoot));
+        setField(mojo, "project", project);
+        setField(mojo, "mojoExecution", execution);
+    }
+
+    private static RecordingRunner execute(List<MavenProject> reactor, MavenProject project, MojoExecution execution)
+            throws Exception {
+        return execute(reactor, project, execution, new RecordingLog());
+    }
+
+    private static RecordingRunner execute(
+            List<MavenProject> reactor,
+            MavenProject project,
+            MojoExecution execution,
+            RecordingLog log
+    ) throws Exception {
+        RecordingRunner runner = new RecordingRunner();
+        CognitiveJavaCheckMojo mojo = mojo(runner, log);
+        bind(mojo, reactor, project, null, execution);
+        mojo.execute();
+        return runner;
+    }
+
+    private static void setField(Object target, String name, @Nullable Object value) throws Exception {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);
