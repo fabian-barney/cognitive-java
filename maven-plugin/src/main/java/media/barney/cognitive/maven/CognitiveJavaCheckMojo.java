@@ -3,7 +3,6 @@ package media.barney.cognitive.maven;
 import media.barney.cognitive.core.Main;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.Plugin;
-import org.apache.maven.model.PluginExecution;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -28,7 +27,6 @@ import java.util.Set;
 public final class CognitiveJavaCheckMojo extends AbstractMojo {
 
     private static final Set<String> VALID_FORMATS = Set.of("toon", "json", "text", "junit", "none");
-    private static final String DEFAULT_PHASE = "verify";
 
     private final CognitiveJavaRunner runner;
 
@@ -102,8 +100,9 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
 
     /**
      * Analyzes the folder of the current project unless an enclosing project of the same build runs this goal in the
-     * same phase. A root build therefore analyzes the root folder once, while a build that selects modules, for
-     * example with {@code -pl}, analyzes each selected top-most module folder on its own.
+     * same phase and its analysis scans this folder. A root build therefore analyzes the root folder once, while a
+     * build that selects modules, for example with {@code -pl}, analyzes each selected top-most module folder on its
+     * own.
      */
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
@@ -124,22 +123,29 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
             return Optional.empty();
         }
         Path basedir = basedir(project);
-        String phase = phaseOrDefault(execution.getLifecyclePhase());
+        String defaultPhase = execution.getMojoDescriptor().getPhase();
+        String phase = phaseOrDefault(execution.getLifecyclePhase(), defaultPhase);
         return reactorProjects().stream()
-                .filter(candidate -> isEnclosingFolder(basedir(candidate), basedir))
-                .filter(candidate -> runsGoalInPhase(candidate, execution, phase))
+                .filter(candidate -> analyzesFolder(basedir(candidate), basedir))
+                .filter(candidate -> runsGoalInPhase(candidate, execution, phase, defaultPhase))
                 .min(Comparator.comparingInt(candidate -> basedir(candidate).getNameCount()));
     }
 
-    private static boolean isEnclosingFolder(Path candidate, Path basedir) {
-        return !candidate.equals(basedir) && basedir.startsWith(candidate);
+    private static boolean analyzesFolder(Path candidate, Path basedir) {
+        return !candidate.equals(basedir) && Main.scansByDefault(candidate, basedir);
     }
 
-    private static boolean runsGoalInPhase(MavenProject candidate, MojoExecution execution, String phase) {
+    private static boolean runsGoalInPhase(
+            MavenProject candidate,
+            MojoExecution execution,
+            String phase,
+            String defaultPhase
+    ) {
         return candidate.getBuildPlugins().stream()
                 .filter(plugin -> isSamePlugin(plugin, execution))
                 .flatMap(plugin -> plugin.getExecutions().stream())
-                .anyMatch(pluginExecution -> runsGoalInPhase(pluginExecution, execution.getGoal(), phase));
+                .anyMatch(pluginExecution -> pluginExecution.getGoals().contains(execution.getGoal())
+                        && phase.equals(phaseOrDefault(pluginExecution.getPhase(), defaultPhase)));
     }
 
     private static boolean isSamePlugin(Plugin plugin, MojoExecution execution) {
@@ -147,12 +153,8 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
                 && Objects.equals(plugin.getArtifactId(), execution.getArtifactId());
     }
 
-    private static boolean runsGoalInPhase(PluginExecution pluginExecution, String goal, String phase) {
-        return pluginExecution.getGoals().contains(goal) && phase.equals(phaseOrDefault(pluginExecution.getPhase()));
-    }
-
-    private static String phaseOrDefault(@Nullable String phase) {
-        return phase == null ? DEFAULT_PHASE : phase;
+    private static String phaseOrDefault(@Nullable String phase, String defaultPhase) {
+        return phase == null ? defaultPhase : phase;
     }
 
     private List<MavenProject> reactorProjects() {

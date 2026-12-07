@@ -22,6 +22,15 @@ public final class Main {
         return new CliApplication(projectRoot, out, err).execute(args);
     }
 
+    /**
+     * Returns whether an analysis of {@code analysisRoot} without configured source roots scans {@code directory}.
+     * It does not when {@code directory} lies outside {@code analysisRoot}, or when the default scan skips a folder
+     * on the way, such as {@code build}, {@code target} or a symbolic link.
+     */
+    public static boolean scansByDefault(Path analysisRoot, Path directory) {
+        return AnalysisSourceRoots.isScannedByDefault(analysisRoot, directory);
+    }
+
     static String usage() {
         return """
                 Usage:

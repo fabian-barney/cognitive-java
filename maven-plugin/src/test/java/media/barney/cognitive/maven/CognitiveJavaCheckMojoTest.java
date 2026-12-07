@@ -120,6 +120,18 @@ class CognitiveJavaCheckMojoTest {
     }
 
     @Test
+    void enclosingProjectDoesNotCoverModuleBelowAFolderItsAnalysisSkips() throws Exception {
+        Path root = tempDir.resolve("root");
+        Path tool = root.resolve("build/tool");
+        MavenProject rootProject = project(root, "root", binding(null));
+        MavenProject toolProject = project(tool, "tool", binding(null));
+
+        RecordingRunner runner = execute(List.of(rootProject, toolProject), toolProject, lifecycleExecution("verify"));
+
+        assertEquals(tool, runner.projectRoot);
+    }
+
+    @Test
     void enclosingProjectBindingAnotherPhaseDoesNotCoverModule() throws Exception {
         Path root = tempDir.resolve("root");
         Path moduleA = root.resolve("module-a");
@@ -577,22 +589,24 @@ class CognitiveJavaCheckMojoTest {
     }
 
     private static MojoExecution lifecycleExecution(@Nullable String phase) {
-        Plugin plugin = new Plugin();
-        plugin.setGroupId(PLUGIN_GROUP_ID);
-        plugin.setArtifactId(PLUGIN_ARTIFACT_ID);
-        MojoExecution execution = new MojoExecution(plugin, "check", "default");
+        MojoExecution execution = new MojoExecution(checkDescriptor(), "default", MojoExecution.Source.LIFECYCLE);
         execution.setLifecyclePhase(phase);
         return execution;
     }
 
     private static MojoExecution commandLineExecution() {
+        return new MojoExecution(checkDescriptor(), "default-cli", MojoExecution.Source.CLI);
+    }
+
+    private static MojoDescriptor checkDescriptor() {
         PluginDescriptor pluginDescriptor = new PluginDescriptor();
         pluginDescriptor.setGroupId(PLUGIN_GROUP_ID);
         pluginDescriptor.setArtifactId(PLUGIN_ARTIFACT_ID);
         MojoDescriptor mojoDescriptor = new MojoDescriptor();
         mojoDescriptor.setGoal("check");
+        mojoDescriptor.setPhase("verify");
         mojoDescriptor.setPluginDescriptor(pluginDescriptor);
-        return new MojoExecution(mojoDescriptor, "default-cli", MojoExecution.Source.CLI);
+        return mojoDescriptor;
     }
 
     private static void bindSingleProject(CognitiveJavaCheckMojo mojo, Path root) throws Exception {

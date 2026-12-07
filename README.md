@@ -286,8 +286,16 @@ the goal in the same phase. A root `.mvn/` directory does not change what is ana
 | `mvn -pl backend -am verify` | The root folder, because the root project joins the build | `target/cognitive-java/` |
 | `mvn verify` in the root folder, with only `backend` binding the goal | `backend/` | `backend/target/cognitive-java/` |
 
-Relative `output`, `junitReport`, `sourceRoots`, and `excludes` values are relative to the analyzed folder. Running
-`mvn cognitive-java:check` directly analyzes the folder of the project Maven runs it in.
+A module below a folder that the default scan skips (`build`, `out`, `target`, `.git`, or `.gradle`), or reached
+through a symbolic link, is not covered by an enclosing project and runs its own analysis.
+
+Relative `output`, `junitReport`, `sourceRoots`, and `excludes` values are relative to the analyzed folder. A module
+analyzed on its own therefore resolves values it inherits from a parent POM against its own folder.
+
+`check` is an aggregator goal, so a direct `mvn cognitive-java:check` runs once, in the top-level project of the build:
+the root project, or the first selected project when the root is not part of the build. It analyzes only that
+project's folder, so `mvn -pl core,cli cognitive-java:check` analyzes `core/` alone. To analyze each selected module,
+bind the goal and run a lifecycle phase such as `verify`.
 
 ## Exit Codes
 

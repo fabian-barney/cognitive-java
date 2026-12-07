@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 final class AnalysisSourceRoots {
@@ -39,6 +40,22 @@ final class AnalysisSourceRoots {
         });
         sourceRoots.sort(Comparator.naturalOrder());
         return sourceRoots;
+    }
+
+    static boolean isScannedByDefault(Path analysisRoot, Path directory) {
+        Path root = analysisRoot.toAbsolutePath().normalize();
+        Path current = directory.toAbsolutePath().normalize();
+        if (!current.startsWith(root)) {
+            return false;
+        }
+        while (!current.equals(root)) {
+            if (ProductionSourceRoots.isSkippableDirectory(current) || Files.isSymbolicLink(current)) {
+                return false;
+            }
+            // current starts with root and is not root, so it has a parent.
+            current = Objects.requireNonNull(current.getParent());
+        }
+        return true;
     }
 
     static List<Path> resolveConfiguredSourceRoots(Path analysisRoot, List<String> configuredSourceRoots) throws IOException {

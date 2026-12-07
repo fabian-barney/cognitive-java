@@ -16,13 +16,18 @@
   - Sibling modules selected without their root project, such as `-pl core,cli`, are analyzed one by one, with one
     report per module.
   - A root build in which only a module binds the goal now analyzes that module.
+  - A module below a folder that the enclosing analysis skips, such as `build/` or `target/`, or reached through a
+    symbolic link, runs its own analysis.
 
 ### Upgrade notes
 
 - Quality gates that were skipped before now run. They may report existing violations and fail the build, and
   their JUnit reports may appear in a module's `target/cognitive-java/` rather than the root's. Run the gate
-  locally before upgrading, and fix the reported methods rather than raising thresholds. Plugin configuration is
-  unchanged.
+  locally before upgrading, and fix the reported methods rather than raising thresholds.
+- Plugin configuration names and defaults are unchanged, but relative `output`, `junitReport`, `sourceRoots`, and
+  `excludes` values resolve against the analyzed folder. A module that is now analyzed on its own resolves
+  root-relative values it inherits against its own folder: such source roots fail as missing directories, and such
+  excludes stop matching. Configure them relative to the module.
 
 ## 2.0.2 - 2026-11-15
 
