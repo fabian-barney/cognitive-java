@@ -8,7 +8,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install Maven
+    - name: Resolve Maven distribution
+      id: distribution
       shell: bash
       env:
         MAVEN_VERSION: ${{ inputs.version }}
@@ -19,33 +20,111 @@ runs:
           3.10.0) expected_sha512="908b1501bfb420bf7c8affb855534a9c407fd6099367bfb9f2f2dcb8e9799102bffb84518cde74c679bd76870247c6528683abdd620581bffa90f95d92d175aa" ;;
           *) echo "Unsupported Maven version: $MAVEN_VERSION" >&2; exit 1 ;;
         esac
-        archive="apache-maven-${MAVEN_VERSION}-bin.tar.gz"
         runner_temp="$RUNNER_TEMP"
         if command -v cygpath >/dev/null 2>&1; then
+          # Mixed form (D:/a/_temp): a native path for actions/cache without backslashes.
+          runner_temp="$(cygpath -m "$RUNNER_TEMP")"
+        fi
+        {
+          echo "sha512=${expected_sha512}"
+          echo "archive=${runner_temp}/cognitive-java-maven-archive/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+        } >> "$GITHUB_OUTPUT"
+
+    # Restored archives are untrusted until the Install Maven step verifies their SHA-512.
+    - name: Restore cached Maven archive
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.distribution.outputs.archive }}
+        key: setup-maven-${{ inputs.version }}-${{ steps.distribution.outputs.sha512 }}
+
+    - name: Install Maven
+      id: install
+      shell: bash
+      env:
+        MAVEN_VERSION: ${{ inputs.version }}
+        MAVEN_ARCHIVE: ${{ steps.distribution.outputs.archive }}
+        EXPECTED_SHA512: ${{ steps.distribution.outputs.sha512 }}
+      run: |
+        set -euo pipefail
+        maven_archive="$MAVEN_ARCHIVE"
+        runner_temp="$RUNNER_TEMP"
+        if command -v cygpath >/dev/null 2>&1; then
+          # GNU tar reads drive-letter paths (D:/...) as remote host:path archives.
+          maven_archive="$(cygpath -u "$MAVEN_ARCHIVE")"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
         fi
-        installation_root="$(mktemp -d "${runner_temp}/cognitive-java-maven.XXXXXX")"
+        archive_matches() {
+          echo "${EXPECTED_SHA512}  ${maven_archive}" | sha512sum --check --status
+        }
         downloaded=false
-        for distribution_url in \
-          "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${archive}" \
-          "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/${archive}" \
-          "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/${archive}"; do
-          if curl --fail --location --silent --show-error --retry 2 --retry-all-errors \
-            --output "${installation_root}/${archive}" "$distribution_url"; then
-            downloaded=true
-            break
+        if [[ -f "$maven_archive" && ! -L "$maven_archive" ]] && archive_matches; then
+          echo "Using cached Maven ${MAVEN_VERSION} archive (SHA-512 verified)."
+        else
+          # Anything else restored at the archive path (wrong bytes, directory, symlink) is invalid.
+          if [[ -e "$maven_archive" || -L "$maven_archive" ]]; then
+            echo "::warning::Cached Maven ${MAVEN_VERSION} archive failed SHA-512 verification; downloading it again."
+            rm -rf -- "$maven_archive"
           fi
-        done
-        if [[ "$downloaded" != true ]]; then
-          echo "Unable to download supported Maven ${MAVEN_VERSION}." >&2
-          exit 1
+          mkdir -p "$(dirname "$maven_archive")"
+          distribution_urls=(
+            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+            "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+            "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+          )
+          for distribution_url in "${distribution_urls[@]}"; do
+            # Maven Central answers bursts of parallel CI downloads with HTTP 429. Without
+            # --retry-delay, curl backs off exponentially (1+2+...+32 s per source) and
+            # honours Retry-After within --retry-max-time. Every source must match the SHA-512.
+            if curl --fail --location --silent --show-error \
+                --retry 6 --retry-all-errors --retry-max-time 120 \
+                --output "$maven_archive" "$distribution_url" \
+              && archive_matches; then
+              downloaded=true
+              break
+            fi
+            echo "::warning::No SHA-512-verified Maven ${MAVEN_VERSION} archive from ${distribution_url}."
+            rm -f -- "$maven_archive"
+          done
+          if [[ "$downloaded" != true ]]; then
+            echo "::error::No source provided a Maven ${MAVEN_VERSION} archive matching the pinned SHA-512." >&2
+            exit 1
+          fi
         fi
-        echo "${expected_sha512}  ${installation_root}/${archive}" | sha512sum --check --status
-        tar -xzf "${installation_root}/${archive}" -C "$installation_root"
+        echo "downloaded=${downloaded}" >> "$GITHUB_OUTPUT"
+        installation_root="$(mktemp -d "${runner_temp}/cognitive-java-maven.XXXXXX")"
+        tar -xzf "$maven_archive" -C "$installation_root"
         maven_bin="${installation_root}/apache-maven-${MAVEN_VERSION}/bin"
         if command -v cygpath >/dev/null 2>&1; then
           echo "$(cygpath -w "$maven_bin")" >> "$GITHUB_PATH"
         else
           echo "$maven_bin" >> "$GITHUB_PATH"
         fi
-        "${installation_root}/apache-maven-${MAVEN_VERSION}/bin/mvn" --version
+        "${maven_bin}/mvn" --version
+
+    # Resolver retries HTTP 429/503 only 3 times by default. Use MAVEN_ARGS, not a root
+    # .mvn/maven.config: a root .mvn makes module builds run from core/, cli/, gradle-plugin/
+    # or maven-plugin/ use the repository root as multiModuleProjectDirectory, which changes
+    # what the per-module quality gates analyse.
+    - name: Configure Maven Resolver retries
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Maven 3.9 (Resolver 1.9) reads aether.connector.*, Maven 3.10 (Resolver 2.0) aether.transport.*.
+        maven_args="${MAVEN_ARGS:+${MAVEN_ARGS} }-Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8"
+        # Multiline env-file syntax with a random delimiter, so newlines in an inherited
+        # MAVEN_ARGS cannot inject further environment variables.
+        delimiter="MAVEN_ARGS_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+        {
+          echo "MAVEN_ARGS<<${delimiter}"
+          printf '%s\n' "$maven_args"
+          echo "$delimiter"
+        } >> "$GITHUB_ENV"
+
+    # Save right after verification so later jobs in the same run reuse the archive.
+    - name: Cache verified Maven archive
+      if: steps.install.outputs.downloaded == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.distribution.outputs.archive }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

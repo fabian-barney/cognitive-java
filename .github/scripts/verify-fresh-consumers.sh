@@ -42,9 +42,11 @@ cognitiveJava {
     output.set(layout.projectDirectory.file("gradle-report.json"))
 }
 KOTLIN
+# The consumer does not read gradle-plugin/gradle.properties; pass its resolution retries for HTTP 429.
 for attempt in first second; do
   "$repository_root/gradle-plugin/gradlew" --no-daemon --project-dir "$consumer_root" \
-    --gradle-user-home "$consumer_root/gradle-home" --configuration-cache cognitive-java-check \
+    --gradle-user-home "$consumer_root/gradle-home" --configuration-cache \
+    -Dorg.gradle.internal.repository.max.tentatives=8 cognitive-java-check \
     > "$consumer_root/gradle-$attempt.log" 2>&1 || { cat "$consumer_root/gradle-$attempt.log"; exit 1; }
 done
 grep --fixed-strings 'Configuration cache entry reused.' "$consumer_root/gradle-second.log"
