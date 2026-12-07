@@ -282,7 +282,8 @@ the goal in the same phase. A root `.mvn/` directory does not change what is ana
 | `mvn verify` in the root folder | The root folder, once | `target/cognitive-java/` |
 | `mvn -pl backend verify`, or `mvn verify` in `backend/` | `backend/` | `backend/target/cognitive-java/` |
 | `mvn -pl core,cli verify` | `core/` and `cli/`, one analysis each | One report in each module |
-| `mvn -pl backend -am verify` | The root folder, because the root project joins the build | `target/cognitive-java/` |
+| `mvn -pl backend -am verify`, with the root POM as the parent of `backend` | The root folder, because `-am` adds the parent to the build | `target/cognitive-java/` |
+| `mvn -pl backend -am verify`, with a root POM that only lists the modules | `backend/` and each other module in the build that binds the goal, one analysis each | One report in each analyzed module |
 | `mvn verify` in the root folder, with only `backend` binding the goal | `backend/` | `backend/target/cognitive-java/` |
 
 A module is not covered by an enclosing project, and runs its own analysis, when its real folder lies outside the
