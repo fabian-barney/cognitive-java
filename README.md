@@ -298,10 +298,10 @@ folder. A module that a root build excludes by its folder name, such as `api-gen
 `exclude` relative to the module in its own plugin configuration, such as `src/main/java/**`.
 
 `check` is an aggregator goal, so a direct `mvn cognitive-java:check` runs once, in the top-level project of the build:
-the root project, or, when the root is not part of the build, the first selected project in reactor build order (not
-the order given to `-pl`). It analyzes only that project's folder, so `mvn -pl core,cli cognitive-java:check` analyzes
-one of the two modules alone. To analyze each selected module, bind the goal and run a lifecycle phase such as
-`verify`.
+the project Maven starts in (the POM in the current folder, or the one given with `-f`), or, when that project is not
+part of the build, for example with `-pl`, the first selected project in reactor build order (not the order given to
+`-pl`). It analyzes only that project's folder, so `mvn -pl core,cli cognitive-java:check` analyzes one of the two
+modules alone. To analyze each selected module, bind the goal and run a lifecycle phase such as `verify`.
 
 ## Exit Codes
 
