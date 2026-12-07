@@ -50,7 +50,7 @@ Use one issue-linked release branch. Set the root Maven version, every module
 parent/project version, and the Gradle project version to the exact release
 version. Move `Unreleased` changelog entries under the version and actual date,
 update current installation examples and release notes, and preserve old
-versions only in historical or migration context.
+versions only in historical context.
 
 Run the local gates supported by the current host:
 
