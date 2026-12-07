@@ -22,6 +22,27 @@ public final class Main {
         return new CliApplication(projectRoot, out, err).execute(args);
     }
 
+    /**
+     * Returns {@code folder} in the form {@link #scansNestedFolderByDefault(Path, Path)} compares: absolute and
+     * normalized, with its longest existing prefix resolved to the real path. Different spellings of one folder,
+     * such as short names, symbolic links or junctions, give the same result. Resolving touches the file system, so
+     * callers that compare many folders should resolve each folder once.
+     */
+    public static Path realFolder(Path folder) {
+        return AnalysisSourceRoots.realFolder(folder);
+    }
+
+    /**
+     * Returns whether an analysis of the folder {@code realAnalysisRoot} without configured source roots scans
+     * {@code realFolder}, a folder strictly inside it. It does not when {@code realFolder} is the root itself or lies
+     * outside it, or when the default scan skips a folder on the way, such as {@code build} or {@code target}. Pass
+     * both folders as {@link #realFolder(Path)} returns them, so that a folder reached through a symbolic link counts
+     * by where it really is.
+     */
+    public static boolean scansNestedFolderByDefault(Path realAnalysisRoot, Path realFolder) {
+        return AnalysisSourceRoots.isNestedFolderScannedByDefault(realAnalysisRoot, realFolder);
+    }
+
     static String usage() {
         return """
                 Usage:

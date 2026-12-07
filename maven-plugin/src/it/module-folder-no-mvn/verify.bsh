@@ -1,0 +1,33 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+Path root = basedir.toPath();
+
+String report(String folder) {
+    Path path = root.resolve(folder).resolve("target/cognitive-java/TEST-cognitive-java.xml");
+    if (!Files.exists(path)) {
+        throw new RuntimeException("Missing JUnit report for " + folder);
+    }
+    return Files.readString(path);
+}
+
+void requireNoReport(String folder) {
+    if (Files.exists(root.resolve(folder).resolve("target/cognitive-java/TEST-cognitive-java.xml"))) {
+        throw new RuntimeException("Unexpected JUnit report for " + folder);
+    }
+}
+
+void requireClass(String junit, String folder, String className, boolean expected) {
+    boolean present = junit.contains("classname=\"" + className + "\"");
+    if (present != expected) {
+        throw new RuntimeException("JUnit report for " + folder + (expected ? " should" : " should not")
+                + " include " + className);
+    }
+}
+
+String junitModuleA = report("module-a");
+requireClass(junitModuleA, "module-a", "demo.a.ModuleASample", true);
+requireClass(junitModuleA, "module-a", "demo.b.ModuleBSample", false);
+requireNoReport(".");
+requireNoReport("module-b");
+return true;

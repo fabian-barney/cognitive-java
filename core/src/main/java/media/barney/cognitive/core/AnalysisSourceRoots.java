@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 final class AnalysisSourceRoots {
@@ -39,6 +40,45 @@ final class AnalysisSourceRoots {
         });
         sourceRoots.sort(Comparator.naturalOrder());
         return sourceRoots;
+    }
+
+    static boolean isNestedFolderScannedByDefault(Path realAnalysisRoot, Path realFolder) {
+        return !realFolder.equals(realAnalysisRoot)
+                && realFolder.startsWith(realAnalysisRoot)
+                && !crossesUnscannedFolder(realAnalysisRoot, realFolder);
+    }
+
+    private static boolean crossesUnscannedFolder(Path root, Path folder) {
+        // folder starts with root and differs from it, so every step below has a parent.
+        for (Path current = folder; !current.equals(root); current = Objects.requireNonNull(current.getParent())) {
+            if (ProductionSourceRoots.isSkippableDirectory(current)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Resolves the longest existing prefix of {@code path} to its real path, so that symbolic links, junctions and
+     * short names are resolved, and appends the rest unchanged. The default scan does not follow symbolic links, so
+     * a folder reached through one counts by where it really is.
+     */
+    static Path realFolder(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path existing = existingPrefix(absolute);
+        try {
+            return existing.toRealPath().resolve(existing.relativize(absolute));
+        } catch (IOException exception) {
+            return absolute;
+        }
+    }
+
+    private static Path existingPrefix(Path absolute) {
+        Path existing = absolute;
+        while (!Files.exists(existing) && existing.getParent() != null) {
+            existing = Objects.requireNonNull(existing.getParent());
+        }
+        return existing;
     }
 
     static List<Path> resolveConfiguredSourceRoots(Path analysisRoot, List<String> configuredSourceRoots) throws IOException {

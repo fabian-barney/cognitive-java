@@ -2,7 +2,9 @@ package media.barney.cognitive.maven;
 
 import media.barney.cognitive.core.Main;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -15,14 +17,23 @@ import java.io.File;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VERIFY, aggregator = true, threadSafe = true)
 public final class CognitiveJavaCheckMojo extends AbstractMojo {
 
     private static final Set<String> VALID_FORMATS = Set.of("toon", "json", "text", "junit", "none");
+    /** Real project folders per build, so that each folder touches the file system once rather than once per pair. */
+    private static final Map<MavenSession, Map<Path, Path>> REAL_FOLDERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final CognitiveJavaRunner runner;
 
@@ -31,6 +42,9 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
+
+    @Parameter(defaultValue = "${mojoExecution}", readonly = true, required = true)
+    private @Nullable MojoExecution mojoExecution;
 
     @Parameter(property = "cognitiveJava.format", defaultValue = "none")
     private String format = "none";
@@ -91,20 +105,78 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
         this.runner = Objects.requireNonNull(runner, "runner");
     }
 
+    /**
+     * Analyzes the folder of the current project unless an enclosing project of the same build runs this goal in the
+     * same phase and its analysis scans this folder. A root build therefore analyzes the root folder once, while a
+     * build that selects modules, for example with {@code -pl}, analyzes each selected top-most module folder on its
+     * own.
+     */
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
-        Path executionRoot = executionRoot();
         MavenProject project = project();
-        if (!project.getBasedir().toPath().normalize().equals(executionRoot)) {
-            getLog().debug("Skipping cognitive-java check for non-root project " + project.getArtifactId());
+        Optional<MavenProject> coveringProject = coveringProject(project);
+        if (coveringProject.isPresent()) {
+            MavenProject covering = coveringProject.get();
+            getLog().info("Skipping cognitive-java check for " + project.getArtifactId() + ": "
+                    + covering.getArtifactId() + " analyzes " + basedir(covering) + " in this build");
             return;
         }
-        runCheck(executionRoot);
+        runCheck(basedir(project));
+    }
+
+    private Optional<MavenProject> coveringProject(MavenProject project) {
+        MojoExecution execution = mojoExecution();
+        if (execution.getSource() == MojoExecution.Source.CLI) {
+            return Optional.empty();
+        }
+        String defaultPhase = execution.getMojoDescriptor().getPhase();
+        String phase = phaseOrDefault(execution.getLifecyclePhase(), defaultPhase);
+        Path folder = realFolder(project);
+        return reactorProjects().stream()
+                .filter(candidate -> runsGoalInPhase(candidate, execution, phase, defaultPhase))
+                .filter(candidate -> Main.scansNestedFolderByDefault(realFolder(candidate), folder))
+                .min(Comparator.comparingInt(candidate -> realFolder(candidate).getNameCount()));
+    }
+
+    private Path realFolder(MavenProject project) {
+        return REAL_FOLDERS.computeIfAbsent(session(), key -> new ConcurrentHashMap<>())
+                .computeIfAbsent(basedir(project), Main::realFolder);
+    }
+
+    private static boolean runsGoalInPhase(
+            MavenProject candidate,
+            MojoExecution execution,
+            String phase,
+            String defaultPhase
+    ) {
+        return candidate.getBuildPlugins().stream()
+                .filter(plugin -> isSamePlugin(plugin, execution))
+                .flatMap(plugin -> plugin.getExecutions().stream())
+                .anyMatch(pluginExecution -> pluginExecution.getGoals().contains(execution.getGoal())
+                        && phase.equals(phaseOrDefault(pluginExecution.getPhase(), defaultPhase)));
+    }
+
+    private static boolean isSamePlugin(Plugin plugin, MojoExecution execution) {
+        return Objects.equals(plugin.getGroupId(), execution.getGroupId())
+                && Objects.equals(plugin.getArtifactId(), execution.getArtifactId());
+    }
+
+    private static String phaseOrDefault(@Nullable String phase, String defaultPhase) {
+        return phase == null ? defaultPhase : phase;
+    }
+
+    private List<MavenProject> reactorProjects() {
+        return Objects.requireNonNullElse(session().getProjects(), List.of());
+    }
+
+    private static Path basedir(MavenProject project) {
+        return project.getBasedir().toPath().toAbsolutePath().normalize();
     }
 
     private void runCheck(Path executionRoot) throws MojoExecutionException, MojoFailureException {
         try {
             String[] args = reportArgs(executionRoot);
+            getLog().info("Analyzing " + executionRoot + " with cognitive-java");
             try (var out = MavenLoggingPrintStreams.standardOut(getLog());
                  var err = MavenLoggingPrintStreams.standardErr(getLog())) {
                 int exit = runner.run(args, executionRoot, out, err);
@@ -256,20 +328,16 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
         }
     }
 
-    private Path executionRoot() {
-        java.io.File multiModuleRoot = session().getRequest().getMultiModuleProjectDirectory();
-        if (multiModuleRoot != null) {
-            return multiModuleRoot.toPath().normalize();
-        }
-        return project().getBasedir().toPath().normalize();
-    }
-
     private MavenSession session() {
         return Objects.requireNonNull(session, "Maven session must be injected");
     }
 
     private MavenProject project() {
         return Objects.requireNonNull(project, "Maven project must be injected");
+    }
+
+    private MojoExecution mojoExecution() {
+        return Objects.requireNonNull(mojoExecution, "Maven mojo execution must be injected");
     }
 
     @FunctionalInterface
