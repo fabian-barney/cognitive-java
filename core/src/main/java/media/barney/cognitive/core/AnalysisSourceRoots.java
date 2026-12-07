@@ -42,20 +42,43 @@ final class AnalysisSourceRoots {
         return sourceRoots;
     }
 
-    static boolean isScannedByDefault(Path analysisRoot, Path directory) {
-        Path root = analysisRoot.toAbsolutePath().normalize();
-        Path current = directory.toAbsolutePath().normalize();
-        if (!current.startsWith(root)) {
-            return false;
-        }
-        while (!current.equals(root)) {
-            if (ProductionSourceRoots.isSkippableDirectory(current) || Files.isSymbolicLink(current)) {
-                return false;
+    static boolean isNestedFolderScannedByDefault(Path analysisRoot, Path directory) {
+        Path root = canonical(analysisRoot);
+        Path folder = canonical(directory);
+        return !folder.equals(root) && folder.startsWith(root) && !crossesUnscannedFolder(root, folder);
+    }
+
+    private static boolean crossesUnscannedFolder(Path root, Path folder) {
+        // folder starts with root and differs from it, so every step below has a parent.
+        for (Path current = folder; !current.equals(root); current = Objects.requireNonNull(current.getParent())) {
+            if (ProductionSourceRoots.isSkippableDirectory(current)) {
+                return true;
             }
-            // current starts with root and is not root, so it has a parent.
-            current = Objects.requireNonNull(current.getParent());
         }
-        return true;
+        return false;
+    }
+
+    /**
+     * Resolves the longest existing prefix of {@code path} to its real path, so that symbolic links, junctions and
+     * short names are resolved, and appends the rest unchanged. The default scan does not follow symbolic links, so
+     * a folder reached through one counts by where it really is.
+     */
+    private static Path canonical(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path existing = existingPrefix(absolute);
+        try {
+            return existing.toRealPath().resolve(existing.relativize(absolute));
+        } catch (IOException exception) {
+            return absolute;
+        }
+    }
+
+    private static Path existingPrefix(Path absolute) {
+        Path existing = absolute;
+        while (!Files.exists(existing) && existing.getParent() != null) {
+            existing = Objects.requireNonNull(existing.getParent());
+        }
+        return existing;
     }
 
     static List<Path> resolveConfiguredSourceRoots(Path analysisRoot, List<String> configuredSourceRoots) throws IOException {

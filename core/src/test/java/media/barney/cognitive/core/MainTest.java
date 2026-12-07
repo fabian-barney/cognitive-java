@@ -19,9 +19,9 @@ class MainTest {
     Path tempDir;
 
     @Test
-    void scansByDefaultReportsWhetherTheDefaultScanReachesAFolder() {
-        assertTrue(Main.scansByDefault(tempDir, tempDir.resolve("module-a")));
-        assertFalse(Main.scansByDefault(tempDir, tempDir.resolve("out/module-a")));
+    void scansNestedFolderByDefaultReportsWhetherTheDefaultScanReachesAFolder() {
+        assertTrue(Main.scansNestedFolderByDefault(tempDir, tempDir.resolve("module-a")));
+        assertFalse(Main.scansNestedFolderByDefault(tempDir, tempDir.resolve("out/module-a")));
     }
 
     @Test

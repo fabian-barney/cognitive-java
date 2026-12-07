@@ -16,8 +16,8 @@
   - Sibling modules selected without their root project, such as `-pl core,cli`, are analyzed one by one, with one
     report per module.
   - A root build in which only a module binds the goal now analyzes that module.
-  - A module below a folder that the enclosing analysis skips, such as `build/` or `target/`, or reached through a
-    symbolic link, runs its own analysis.
+  - A module whose real folder lies outside the enclosing project's folder, or below a folder that its analysis
+    skips, such as `build/` or `target/`, runs its own analysis.
 
 ### Upgrade notes
 

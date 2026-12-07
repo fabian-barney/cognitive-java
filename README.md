@@ -286,8 +286,9 @@ the goal in the same phase. A root `.mvn/` directory does not change what is ana
 | `mvn -pl backend -am verify` | The root folder, because the root project joins the build | `target/cognitive-java/` |
 | `mvn verify` in the root folder, with only `backend` binding the goal | `backend/` | `backend/target/cognitive-java/` |
 
-A module below a folder that the default scan skips (`build`, `out`, `target`, `.git`, or `.gradle`), or reached
-through a symbolic link, is not covered by an enclosing project and runs its own analysis.
+A module is not covered by an enclosing project, and runs its own analysis, when its real folder lies outside the
+enclosing project's folder (for example through a symbolic link), or below a folder that the default scan skips
+(`build`, `out`, `target`, `.git`, or `.gradle`).
 
 Relative `output`, `junitReport`, `sourceRoots`, and `excludes` values are relative to the analyzed folder. A module
 analyzed on its own therefore resolves values it inherits from a parent POM against its own folder.

@@ -132,6 +132,20 @@ class CognitiveJavaCheckMojoTest {
     }
 
     @Test
+    void projectsSharingAFolderDoNotCoverEachOther() throws Exception {
+        Path root = Files.createDirectories(tempDir.resolve("root"));
+        MavenProject first = project(root, "first", binding(null));
+        MavenProject second = project(root.resolve("module-a/.."), "second", binding(null));
+        List<MavenProject> reactor = List.of(first, second);
+
+        RecordingRunner firstRunner = execute(reactor, first, lifecycleExecution("verify"));
+        RecordingRunner secondRunner = execute(reactor, second, lifecycleExecution("verify"));
+
+        assertEquals(root, firstRunner.projectRoot);
+        assertEquals(root, secondRunner.projectRoot);
+    }
+
+    @Test
     void enclosingProjectBindingAnotherPhaseDoesNotCoverModule() throws Exception {
         Path root = tempDir.resolve("root");
         Path moduleA = root.resolve("module-a");

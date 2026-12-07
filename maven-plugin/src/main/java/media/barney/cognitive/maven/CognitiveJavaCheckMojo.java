@@ -126,13 +126,9 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
         String defaultPhase = execution.getMojoDescriptor().getPhase();
         String phase = phaseOrDefault(execution.getLifecyclePhase(), defaultPhase);
         return reactorProjects().stream()
-                .filter(candidate -> analyzesFolder(basedir(candidate), basedir))
+                .filter(candidate -> Main.scansNestedFolderByDefault(basedir(candidate), basedir))
                 .filter(candidate -> runsGoalInPhase(candidate, execution, phase, defaultPhase))
                 .min(Comparator.comparingInt(candidate -> basedir(candidate).getNameCount()));
-    }
-
-    private static boolean analyzesFolder(Path candidate, Path basedir) {
-        return !candidate.equals(basedir) && Main.scansByDefault(candidate, basedir);
     }
 
     private static boolean runsGoalInPhase(

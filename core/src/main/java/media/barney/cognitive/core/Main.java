@@ -23,12 +23,14 @@ public final class Main {
     }
 
     /**
-     * Returns whether an analysis of {@code analysisRoot} without configured source roots scans {@code directory}.
-     * It does not when {@code directory} lies outside {@code analysisRoot}, or when the default scan skips a folder
-     * on the way, such as {@code build}, {@code target} or a symbolic link.
+     * Returns whether an analysis of {@code analysisRoot} without configured source roots scans {@code directory}, a
+     * folder strictly inside it. It does not when {@code directory} is {@code analysisRoot} itself or lies outside it,
+     * or when the default scan skips a folder on the way, such as {@code build} or {@code target}.
+     * Folders are compared by their real paths, so different spellings of one folder match, and a folder reached
+     * through a symbolic link counts by where it really is.
      */
-    public static boolean scansByDefault(Path analysisRoot, Path directory) {
-        return AnalysisSourceRoots.isScannedByDefault(analysisRoot, directory);
+    public static boolean scansNestedFolderByDefault(Path analysisRoot, Path directory) {
+        return AnalysisSourceRoots.isNestedFolderScannedByDefault(analysisRoot, directory);
     }
 
     static String usage() {
