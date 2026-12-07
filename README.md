@@ -59,7 +59,8 @@ text is intended for people and is not a stable machine schema.
 
 Version 2.0.0 adopts JToon 3.0.0 semantics. Empty and populated report
 fixtures retain their field names and meanings; consumers must review encoding
-changes when upgrading from the frozen v1 contract. See [dependency selection](DEPENDENCIES.md).
+changes when upgrading from the frozen v1 contract. The selected JToon version and
+its rationale are in [dependency selection](DEPENDENCIES.md).
 
 Release downloads include signed checksums and component SBOMs. See
 [artifact verification](RELEASE-ARTIFACTS.md) and the [release runbook](RELEASING.md)
