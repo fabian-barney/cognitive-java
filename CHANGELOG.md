@@ -10,8 +10,9 @@
   analyzed nothing and passed with no message. Now the check analyzes the folder of each top-most project in the
   build that binds the goal, and logs at INFO which project covers a skipped module.
   - A root build still analyzes the root folder once. `-pl <module> -am` still analyzes the root folder when the
-    root POM is the module's parent, because `-am` then adds the root project to the build. When the root POM only
-    lists the modules, `-am` leaves it out, and each module in the build that binds the goal is analyzed on its own.
+    root POM is a parent or ancestor of the module, because `-am` then adds the root project to the build. When the
+    root POM only lists the modules, `-am` leaves it out, and the folder of each top-most project in the build that
+    binds the goal is analyzed.
   - `-pl <module>`, and a build started in the module folder, analyze that module and write reports under its
     `target/cognitive-java/`, with or without a root `.mvn/`.
   - Sibling modules selected without their root project, such as `-pl core,cli`, are analyzed one by one, with one
