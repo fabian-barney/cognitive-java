@@ -17,16 +17,23 @@ import java.io.File;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VERIFY, aggregator = true, threadSafe = true)
 public final class CognitiveJavaCheckMojo extends AbstractMojo {
 
     private static final Set<String> VALID_FORMATS = Set.of("toon", "json", "text", "junit", "none");
+    /** Real project folders per build, so that each folder touches the file system once rather than once per pair. */
+    private static final Map<MavenSession, Map<Path, Path>> REAL_FOLDERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final CognitiveJavaRunner runner;
 
@@ -122,13 +129,18 @@ public final class CognitiveJavaCheckMojo extends AbstractMojo {
         if (execution.getSource() == MojoExecution.Source.CLI) {
             return Optional.empty();
         }
-        Path basedir = basedir(project);
         String defaultPhase = execution.getMojoDescriptor().getPhase();
         String phase = phaseOrDefault(execution.getLifecyclePhase(), defaultPhase);
+        Path folder = realFolder(project);
         return reactorProjects().stream()
-                .filter(candidate -> Main.scansNestedFolderByDefault(basedir(candidate), basedir))
                 .filter(candidate -> runsGoalInPhase(candidate, execution, phase, defaultPhase))
-                .min(Comparator.comparingInt(candidate -> basedir(candidate).getNameCount()));
+                .filter(candidate -> Main.scansNestedFolderByDefault(realFolder(candidate), folder))
+                .min(Comparator.comparingInt(candidate -> realFolder(candidate).getNameCount()));
+    }
+
+    private Path realFolder(MavenProject project) {
+        return REAL_FOLDERS.computeIfAbsent(session(), key -> new ConcurrentHashMap<>())
+                .computeIfAbsent(basedir(project), Main::realFolder);
     }
 
     private static boolean runsGoalInPhase(

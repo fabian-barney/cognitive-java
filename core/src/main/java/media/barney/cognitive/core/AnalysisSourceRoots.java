@@ -42,10 +42,10 @@ final class AnalysisSourceRoots {
         return sourceRoots;
     }
 
-    static boolean isNestedFolderScannedByDefault(Path analysisRoot, Path directory) {
-        Path root = canonical(analysisRoot);
-        Path folder = canonical(directory);
-        return !folder.equals(root) && folder.startsWith(root) && !crossesUnscannedFolder(root, folder);
+    static boolean isNestedFolderScannedByDefault(Path realAnalysisRoot, Path realFolder) {
+        return !realFolder.equals(realAnalysisRoot)
+                && realFolder.startsWith(realAnalysisRoot)
+                && !crossesUnscannedFolder(realAnalysisRoot, realFolder);
     }
 
     private static boolean crossesUnscannedFolder(Path root, Path folder) {
@@ -63,7 +63,7 @@ final class AnalysisSourceRoots {
      * short names are resolved, and appends the rest unchanged. The default scan does not follow symbolic links, so
      * a folder reached through one counts by where it really is.
      */
-    private static Path canonical(Path path) {
+    static Path realFolder(Path path) {
         Path absolute = path.toAbsolutePath().normalize();
         Path existing = existingPrefix(absolute);
         try {

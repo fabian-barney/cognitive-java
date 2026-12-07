@@ -23,53 +23,73 @@ class AnalysisSourceRootsTest {
     void defaultScanReachesNestedFolders() {
         Path root = tempDir.resolve("root");
 
-        assertTrue(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, root.resolve("module-a/nested")));
+        assertTrue(scansNested(root, root.resolve("module-a/nested")));
     }
 
     @Test
     void analysisRootIsNotANestedFolderOfItself() throws Exception {
         Path root = Files.createDirectories(tempDir.resolve("root"));
 
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, root));
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, root.resolve("module-a/..")));
+        assertFalse(scansNested(root, root));
+        assertFalse(scansNested(root, root.resolve("module-a/..")));
     }
 
     @Test
     void defaultScanDoesNotReachFoldersOutsideTheRoot() {
         Path root = tempDir.resolve("root");
 
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, tempDir.resolve("other/module-a")));
+        assertFalse(scansNested(root, tempDir.resolve("other/module-a")));
     }
 
     @Test
     void defaultScanDoesNotReachFoldersBelowSkippedFolders() {
         Path buildFolder = tempDir.resolve("build");
 
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(tempDir, buildFolder.resolve("tool")));
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(tempDir, tempDir.resolve("module/target/generated")));
-        assertTrue(AnalysisSourceRoots.isNestedFolderScannedByDefault(buildFolder, buildFolder.resolve("tool")));
+        assertFalse(scansNested(tempDir, buildFolder.resolve("tool")));
+        assertFalse(scansNested(tempDir, tempDir.resolve("module/target/generated")));
+        assertTrue(scansNested(buildFolder, buildFolder.resolve("tool")));
     }
 
     @Test
-    void defaultScanComparesExistingFoldersByRealPath() throws Exception {
+    void realFolderKeepsMissingFoldersBelowTheirRealExistingPrefix() throws Exception {
+        Path root = Files.createDirectories(tempDir.resolve("root"));
+
+        assertEquals(root.toRealPath().resolve("missing/module"),
+                AnalysisSourceRoots.realFolder(root.resolve("missing/./module")));
+    }
+
+    @Test
+    void defaultScanComparesFoldersByRealPath() throws Exception {
         Path root = Files.createDirectories(tempDir.resolve("root"));
         Path inside = Files.createDirectories(root.resolve("real-module"));
+        Path generated = Files.createDirectories(root.resolve("target/generated"));
         Path outside = Files.createDirectories(tempDir.resolve("outside/real-module"));
         Path rootAlias = tempDir.resolve("root-alias");
         Path linkedInside = root.resolve("linked-inside");
+        Path linkedGenerated = root.resolve("linked-generated");
         Path linkedOutside = root.resolve("linked-outside");
         try {
             Files.createSymbolicLink(rootAlias, root);
             Files.createSymbolicLink(linkedInside, inside);
+            Files.createSymbolicLink(linkedGenerated, generated);
             Files.createSymbolicLink(linkedOutside, outside);
         } catch (UnsupportedOperationException | java.nio.file.FileSystemException exception) {
             Assumptions.assumeTrue(false, "Symbolic links are unavailable on this platform");
         }
 
-        assertTrue(AnalysisSourceRoots.isNestedFolderScannedByDefault(rootAlias, inside));
-        assertTrue(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, linkedInside));
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, linkedOutside));
-        assertFalse(AnalysisSourceRoots.isNestedFolderScannedByDefault(root, linkedOutside.resolve("missing")));
+        assertEquals(AnalysisSourceRoots.realFolder(root), AnalysisSourceRoots.realFolder(rootAlias));
+        assertFalse(scansNested(root, rootAlias));
+        assertFalse(scansNested(rootAlias, root));
+        assertTrue(scansNested(rootAlias, inside));
+        assertTrue(scansNested(root, linkedInside));
+        assertFalse(scansNested(root, linkedGenerated));
+        assertFalse(scansNested(root, linkedOutside));
+        assertFalse(scansNested(root, linkedOutside.resolve("missing")));
+    }
+
+    private static boolean scansNested(Path analysisRoot, Path folder) {
+        return AnalysisSourceRoots.isNestedFolderScannedByDefault(
+                AnalysisSourceRoots.realFolder(analysisRoot), AnalysisSourceRoots.realFolder(folder));
     }
 
     @Test
