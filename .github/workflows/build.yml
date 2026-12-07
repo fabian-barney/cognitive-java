@@ -63,12 +63,12 @@ jobs:
 
       - name: Prime Maven test cache
         run: |
-          mvn -B -ntp -P!quality-gates-all,quality-gate-spotbugs -DskipTests -DincludePluginDependencies=true org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline
+          mvn -B -ntp -P!quality-gates-all,quality-gate-spotbugs -DskipTests -DincludePluginDependencies=true org.apache.maven.plugins:maven-dependency-plugin:go-offline
           junit_version="$(mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-help-plugin:evaluate -Dexpression=junit.version -q -DforceStdout | tail -n 1)"
           surefire_version="$(mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-help-plugin:evaluate -Dexpression=maven.surefire.plugin.version -q -DforceStdout | tail -n 1)"
-          mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-dependency-plugin:3.11.0:get -Dartifact="org.junit.platform:junit-platform-engine:${junit_version}"
-          mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-dependency-plugin:3.11.0:get -Dartifact="org.junit.platform:junit-platform-launcher:${junit_version}"
-          mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-dependency-plugin:3.11.0:get -Dartifact="org.apache.maven.surefire:surefire-junit-platform:${surefire_version}" -Dtransitive=true
+          mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-dependency-plugin:get -Dartifact="org.junit.platform:junit-platform-engine:${junit_version}"
+          mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-dependency-plugin:get -Dartifact="org.junit.platform:junit-platform-launcher:${junit_version}"
+          mvn -B -ntp -N -P!quality-gates-all org.apache.maven.plugins:maven-dependency-plugin:get -Dartifact="org.apache.maven.surefire:surefire-junit-platform:${surefire_version}" -Dtransitive=true
 
       - name: Upload Maven repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

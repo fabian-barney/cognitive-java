@@ -33,7 +33,7 @@ plugin prereleases are excluded; Java 27 remains unverified.
 | CycloneDX Gradle plugin | 3.5.1 | Verify runtime inventories and schema 1.6 |
 | Maven Plugin Tools / annotations | 3.16.0 | Stable Maven 3 tooling |
 | Central Publishing | 0.12.0 | Verify Maven credential origins and signatures |
-| Maven Dependency | 3.11.0 | Prepare complete offline CI dependency cache; managed version for CI `copy` |
+| Maven Dependency | 3.11.0 | Prepare complete offline CI dependency cache; managed version for every CI goal |
 | Maven Help | 3.6.0 | Managed version for CI `evaluate`, so CI needs no plugin metadata lookup |
 | Clean / Resources | 3.5.0 / 3.5.0 | Pin lifecycle defaults independently of installed Maven |
 | Install / Deploy | 3.2.0 / 3.2.0 | Pin lifecycle defaults |
