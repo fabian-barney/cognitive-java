@@ -291,7 +291,11 @@ enclosing project's folder (for example through a symbolic link), or below a fol
 (`build`, `out`, `target`, `.git`, or `.gradle`).
 
 Relative `output`, `junitReport`, `sourceRoots`, and `excludes` values are relative to the analyzed folder. A module
-analyzed on its own therefore resolves values it inherits from a parent POM against its own folder.
+analyzed on its own therefore resolves values it inherits from a parent POM against its own folder. Path exclusions,
+including the built-in rule for directory segments containing `generated`, also match paths relative to the analyzed
+folder. A module that a root build excludes by its folder name, such as `api-generated/` or one matched by a root
+`exclude`, is still analyzed when it runs on its own, for example with `-pl api-generated`. To keep it out, add an
+`exclude` relative to the module in its own plugin configuration, such as `src/main/java/**`.
 
 `check` is an aggregator goal, so a direct `mvn cognitive-java:check` runs once, in the top-level project of the build:
 the root project, or the first selected project when the root is not part of the build. It analyzes only that

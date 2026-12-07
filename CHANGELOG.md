@@ -28,6 +28,10 @@
   `excludes` values resolve against the analyzed folder. A module that is now analyzed on its own resolves
   root-relative values it inherits against its own folder: such source roots fail as missing directories, and such
   excludes stop matching. Configure them relative to the module.
+- Path exclusions, including the built-in rule for directory segments containing `generated`, match paths relative
+  to the analyzed folder. A module that a root build excludes by its folder name, such as `api-generated/`, is
+  analyzed when it runs on its own, for example with `-pl api-generated`, and may report violations there. Add an
+  `exclude` relative to the module, such as `src/main/java/**`, in that module's plugin configuration to keep it out.
 
 ## 2.0.2 - 2026-11-15
 
