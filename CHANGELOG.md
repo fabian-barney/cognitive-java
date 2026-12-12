@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 3.0.0 - 2026-12-12
+
+### Changed
+
+- CI caches the checksum-verified Maven distribution, falls back to the Apache mirrors, and retries Maven Central
+  dependency resolution on HTTP 429 (#136).
+- Removed `MIGRATING.md` (#140).
+
 ### Fixed
 
 - The Maven plugin no longer skips the check silently in builds whose root folder is not a project in the build
