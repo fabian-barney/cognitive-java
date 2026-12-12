@@ -19,4 +19,11 @@ if (!junit.contains("classname=\"demo.a.ModuleASample\"")) {
 if (!junit.contains("classname=\"demo.b.ModuleBSample\"")) {
     throw new RuntimeException("Root JUnit sidecar should include module-b methods");
 }
+
+String buildLog = Files.readString(root.resolve("build.log"));
+for (String module : new String[] {"module-a", "module-b"}) {
+    if (!buildLog.contains("Skipping cognitive-java check for " + module + ": multi-module analyzes ")) {
+        throw new RuntimeException("Build log should explain why " + module + " defers to the root analysis");
+    }
+}
 return true;

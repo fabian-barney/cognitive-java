@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Fixed
+
+- The Maven plugin no longer skips the check silently in builds whose root folder is not a project in the build
+  (#137). Before, only the project whose folder matched Maven's build root (`multiModuleProjectDirectory`) ran
+  the check. A build that selected a module with `-pl`, or that started in a module folder under a root `.mvn/`,
+  analyzed nothing and passed with no message. Now the check analyzes the folder of each top-most project in the
+  build that binds the goal, and logs at INFO which project covers a skipped module.
+  - A root build still analyzes the root folder once. `-pl <module> -am` still analyzes the root folder when the
+    root POM is a parent or ancestor of the module, because `-am` then adds the root project to the build. When the
+    root POM only lists the modules, `-am` leaves it out, and the folder of each top-most project in the build that
+    binds the goal is analyzed.
+  - `-pl <module>`, and a build started in the module folder, analyze that module and write reports under its
+    `target/cognitive-java/`, with or without a root `.mvn/`.
+  - Sibling modules selected without their root project, such as `-pl core,cli`, are analyzed one by one, with one
+    report per module.
+  - A root build in which only a module binds the goal now analyzes that module.
+  - A module whose real folder lies outside the enclosing project's folder, or below a folder that its analysis
+    skips, such as `build/` or `target/`, runs its own analysis.
+
+### Upgrade notes
+
+- Quality gates that were skipped before now run. They may report existing violations and fail the build, and
+  their JUnit reports may appear in a module's `target/cognitive-java/` rather than the root's. Run the gate
+  locally before upgrading, and fix the reported methods rather than raising thresholds.
+- Plugin configuration names and defaults are unchanged, but relative `output`, `junitReport`, `sourceRoots`, and
+  `excludes` values resolve against the analyzed folder. A module that is now analyzed on its own resolves
+  root-relative values it inherits against its own folder: such source roots fail as missing directories, and such
+  excludes stop matching. Configure them relative to the module.
+- Path exclusions, including the built-in rule for directory segments containing `generated`, match paths relative
+  to the analyzed folder. A module that a root build excludes by its folder name, such as `api-generated/`, is
+  analyzed when it runs on its own, for example with `-pl api-generated`, and may report violations there. Add an
+  `exclude` relative to the module, such as `src/main/java/**`, in that module's plugin configuration to keep it out.
+
 ## 2.0.2 - 2026-11-15
 
 ### Fixed

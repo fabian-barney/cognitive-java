@@ -17,7 +17,6 @@ with no direct Java binary or source compatibility guarantee.
 ## Requirements and support
 
 These requirements describe version 2.0.2.
-The published v1 support policy is retained in the historical migration guide.
 
 Artifacts contain Java 21-compatible bytecode. Analysis requires a full JDK
 with the `jdk.compiler` module, rather than a JRE. The supported combinations are:
@@ -60,8 +59,8 @@ text is intended for people and is not a stable machine schema.
 
 Version 2.0.0 adopts JToon 3.0.0 semantics. Empty and populated report
 fixtures retain their field names and meanings; consumers must review encoding
-changes when upgrading from the frozen v1 contract. See [migration guidance](MIGRATING.md)
-and [dependency selection](DEPENDENCIES.md).
+changes when upgrading from the frozen v1 contract. The selected JToon version and
+its rationale are in [dependency selection](DEPENDENCIES.md).
 
 Release downloads include signed checksums and component SBOMs. See
 [artifact verification](RELEASE-ARTIFACTS.md) and the [release runbook](RELEASING.md)
@@ -271,6 +270,38 @@ Equivalent properties are available:
 - `cognitiveJava.useDefaultExclusions`
 
 Published releases do not require custom `<pluginRepositories>` entries or consumer-side authentication.
+
+### Analyzed folder in multi-module builds
+
+The `check` goal analyzes the folder of a project in the build, including the folders of its modules. A project is
+skipped, with an INFO message naming the project that covers it, when an enclosing project in the same build runs
+the goal in the same phase. A root `.mvn/` directory does not change what is analyzed.
+
+| Build | Analyzed folder | JUnit report |
+| --- | --- | --- |
+| `mvn verify` in the root folder | The root folder, once | `target/cognitive-java/` |
+| `mvn -pl backend verify`, or `mvn verify` in `backend/` | `backend/` | `backend/target/cognitive-java/` |
+| `mvn -pl core,cli verify` | `core/` and `cli/`, one analysis each | One report in each module |
+| `mvn -pl backend -am verify`, with the root POM as a parent or ancestor of `backend` | The root folder, because `-am` adds the root project to the build | `target/cognitive-java/` |
+| `mvn -pl backend -am verify`, with a root POM that only lists the modules | The folder of each top-most project in the build that binds the goal, such as `backend/` | One report in each analyzed folder |
+| `mvn verify` in the root folder, with only `backend` binding the goal | `backend/` | `backend/target/cognitive-java/` |
+
+A module is not covered by an enclosing project, and runs its own analysis, when its real folder lies outside the
+enclosing project's folder (for example through a symbolic link), or below a folder that the default scan skips
+(`build`, `out`, `target`, `.git`, or `.gradle`).
+
+Relative `output`, `junitReport`, `sourceRoots`, and `excludes` values are relative to the analyzed folder. A module
+analyzed on its own therefore resolves values it inherits from a parent POM against its own folder. Path exclusions,
+including the built-in rule for directory segments containing `generated`, also match paths relative to the analyzed
+folder. A module that a root build excludes by its folder name, such as `api-generated/` or one matched by a root
+`exclude`, is still analyzed when it runs on its own, for example with `-pl api-generated`. To keep it out, add an
+`exclude` relative to the module in its own plugin configuration, such as `src/main/java/**`.
+
+`check` is an aggregator goal, so a direct `mvn cognitive-java:check` runs once, in the top-level project of the build:
+the project Maven starts in (the POM in the current folder, or the one given with `-f`), or, when that project is not
+part of the build, for example with `-pl`, the first selected project in reactor build order (not the order given to
+`-pl`). It analyzes only that project's folder, so `mvn -pl core,cli cognitive-java:check` analyzes one of the two
+modules alone. To analyze each selected module, bind the goal and run a lifecycle phase such as `verify`.
 
 ## Exit Codes
 

@@ -2,8 +2,7 @@
 
 This maintenance release retains the Java 21 baseline established in issue #118
 on 2026-10-17 and includes the compatible updates from issues #123, #125, #127, and #134.
-The previous Java 17 and v1 reporting constraints are superseded on `main`;
-the published 1.0.0 contract remains documented in MIGRATING.md.
+The previous Java 17 and v1 reporting constraints are superseded on `main`.
 
 ## Runtime and build compatibility
 
@@ -33,7 +32,8 @@ plugin prereleases are excluded; Java 27 remains unverified.
 | CycloneDX Gradle plugin | 3.5.1 | Verify runtime inventories and schema 1.6 |
 | Maven Plugin Tools / annotations | 3.16.0 | Stable Maven 3 tooling |
 | Central Publishing | 0.12.0 | Verify Maven credential origins and signatures |
-| Maven Dependency | 3.11.0 | Prepare complete offline CI dependency cache |
+| Maven Dependency | 3.11.0 | Prepare complete offline CI dependency cache; managed version for every CI goal |
+| Maven Help | 3.6.0 | Managed version for CI `evaluate`, so CI needs no plugin metadata lookup |
 | Clean / Resources | 3.5.0 / 3.5.0 | Pin lifecycle defaults independently of installed Maven |
 | Install / Deploy | 3.2.0 / 3.2.0 | Pin lifecycle defaults |
 | setup-java | 6.3.0 | Immutable SHA pin; explicit credential-origin, environment-name and problem-matcher inputs |

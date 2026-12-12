@@ -1,6 +1,7 @@
 package media.barney.cognitive.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -16,6 +17,14 @@ class MainTest {
 
     @TempDir
     Path tempDir;
+
+    @Test
+    void scansNestedFolderByDefaultReportsWhetherTheDefaultScanReachesAFolder() {
+        Path root = Main.realFolder(tempDir);
+
+        assertTrue(Main.scansNestedFolderByDefault(root, Main.realFolder(tempDir.resolve("module-a"))));
+        assertFalse(Main.scansNestedFolderByDefault(root, Main.realFolder(tempDir.resolve("out/module-a"))));
+    }
 
     @Test
     void helpWritesUsageToStdout() throws Exception {

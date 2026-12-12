@@ -1,0 +1,38 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+Path root = basedir.toPath();
+
+String report(String folder) {
+    Path path = root.resolve(folder).resolve("target/cognitive-java/TEST-cognitive-java.xml");
+    if (!Files.exists(path)) {
+        throw new RuntimeException("Missing JUnit report for " + folder);
+    }
+    return Files.readString(path);
+}
+
+void requireNoReport(String folder) {
+    if (Files.exists(root.resolve(folder).resolve("target/cognitive-java/TEST-cognitive-java.xml"))) {
+        throw new RuntimeException("Unexpected JUnit report for " + folder);
+    }
+}
+
+void requireClass(String junit, String folder, String className, boolean expected) {
+    boolean present = junit.contains("classname=\"" + className + "\"");
+    if (present != expected) {
+        throw new RuntimeException("JUnit report for " + folder + (expected ? " should" : " should not")
+                + " include " + className);
+    }
+}
+
+String junitRoot = report(".");
+requireClass(junitRoot, ".", "demo.a.ModuleASample", true);
+requireClass(junitRoot, ".", "demo.b.ModuleBSample", true);
+requireNoReport("module-a");
+requireNoReport("module-b");
+
+String buildLog = Files.readString(root.resolve("build.log"));
+if (!buildLog.contains("Skipping cognitive-java check for module-a: pl-module-also-make analyzes ")) {
+    throw new RuntimeException("Build log should contain: Skipping cognitive-java check for module-a: pl-module-also-make analyzes ");
+}
+return true;
