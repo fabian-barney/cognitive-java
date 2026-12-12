@@ -8,7 +8,7 @@ and GitHub attestations are all public and verified.
 ## Access and prerequisites
 
 Use a patched full JDK 21 or 25 and Maven 3.9.16 or newer. The protected
-workflows pin JDK 21 and checksum-verified Maven 3.10.0. Maven, Gradle, and
+workflows pin JDK 21 and checksum-verified Maven 3.10.3. Maven, Gradle, and
 shell signatures reuse the isolated imported `GNUPGHOME`; Gradle uses native
 GPG signing with the passphrase supplied through stdin.
 
