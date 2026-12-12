@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Refresh compatible dependencies (#134), including Jackson 3.3.0, JToon 3.0.2, Error Prone 2.53.0, NullAway 0.14.4,
+  and the crap-java 2.0.2 gate. The Gradle wrapper moves to 9.9.4 and CI's newest tested Maven to 3.10.3.
+
 ## 3.0.0 - 2026-12-12
 
 ### Breaking changes

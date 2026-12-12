@@ -28,7 +28,7 @@ plugins {
     `java-gradle-plugin`
     id("org.cyclonedx.bom") version "3.5.1"
     id("com.gradle.plugin-publish") version "2.2.1"
-    id("com.github.spotbugs") version "6.5.13"
+    id("com.github.spotbugs") version "6.5.15"
     id("net.ltgt.errorprone") version "5.2.0" apply false
     jacoco
     signing
