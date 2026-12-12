@@ -1,8 +1,10 @@
-# Dependency selection for cognitive-java 2.0.2
+# Dependency selection for cognitive-java 3.0.0
 
-This maintenance release retains the Java 21 baseline established in issue #118
-on 2026-10-17 and includes the compatible updates from issues #123, #125, #127, and #134.
-The previous Java 17 and v1 reporting constraints are superseded on `main`.
+This major release changes which code the Maven plugin analyzes (#137). It retains
+the Java 21 baseline established in issue #118 on 2026-10-17 and includes the
+compatible updates from issues #123, #125, and #127. `main` adds the compatible
+updates from issue #134. The previous Java 17 and v1 reporting constraints are
+superseded on `main`.
 
 ## Runtime and build compatibility
 
@@ -11,9 +13,9 @@ Jackson 3.3.0 requires Java 17, and JSpecify 1.0.1 requires Java 8. Their runtim
 constraint intersection is Java 21 or newer. Error Prone requires a build JDK >=21.
 Java 17 retirement is intentional project policy; it is not universally EOL.
 
-Use Maven 3.9.16 or 3.10.2; primary CI/release builds pin 3.10.2. Maven provided
+Use Maven 3.9.16 or 3.10.3; primary CI/release builds pin 3.10.3. Maven provided
 APIs remain at 3.9.16 for consumers on both maintained lines. Gradle 8.14.6 is
-supported on JDK 21 and Gradle 9.8.2/9.9.3 on JDK 21/25. The wrapper uses Gradle 9.9.4.
+supported on JDK 21 and Gradle 9.8.2/9.9.4 on JDK 21/25. The wrapper uses Gradle 9.9.4.
 Gradle 8.14.6 fixes three published high-rated vulnerabilities. Maven 4 and its
 plugin prereleases are excluded; Java 27 remains unverified.
 
