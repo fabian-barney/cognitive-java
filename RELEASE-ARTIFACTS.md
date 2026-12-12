@@ -58,7 +58,7 @@ and Woodstox are Apache-2.0. Their resolved versions and available license
 metadata appear in the SBOMs. Jackson also bundles FastDoubleParser, jsoniter-scala, and xjb
 code, whose license files and notices must survive shading.
 
-The curated license copies come from the tagged [JToon 3.0.1 license](https://github.com/toon-format/toon-java/blob/v3.0.1/LICENSE)
+The curated license copies come from the tagged [JToon 3.0.2 license](https://github.com/toon-format/toon-java/blob/v3.0.2/LICENSE)
 and [stax2-api 4.3.2 license](https://github.com/FasterXML/stax2-api/blob/stax2-api-4.3.2/LICENSE).
 The latter provides the full BSD terms missing from its packaged license stub.
 

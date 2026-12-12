@@ -13,7 +13,7 @@ Java 17 retirement is intentional project policy; it is not universally EOL.
 
 Use Maven 3.9.16 or 3.10.2; primary CI/release builds pin 3.10.2. Maven provided
 APIs remain at 3.9.16 for consumers on both maintained lines. Gradle 8.14.6 is
-supported on JDK 21 and Gradle 9.8.2/9.9.3 on JDK 21/25. The wrapper uses Gradle 9.9.3.
+supported on JDK 21 and Gradle 9.8.2/9.9.3 on JDK 21/25. The wrapper uses Gradle 9.9.4.
 Gradle 8.14.6 fixes three published high-rated vulnerabilities. Maven 4 and its
 plugin prereleases are excluded; Java 27 remains unverified.
 
