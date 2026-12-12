@@ -4,13 +4,7 @@
 
 ## 3.0.0 - 2026-12-12
 
-### Changed
-
-- CI caches the checksum-verified Maven distribution, falls back to the Apache mirrors, and retries Maven Central
-  dependency resolution on HTTP 429 (#136).
-- Removed `MIGRATING.md` (#140).
-
-### Fixed
+### Breaking changes
 
 - The Maven plugin no longer skips the check silently in builds whose root folder is not a project in the build
   (#137). Before, only the project whose folder matched Maven's build root (`multiModuleProjectDirectory`) ran
@@ -42,6 +36,12 @@
   to the analyzed folder. A module that a root build excludes by its folder name, such as `api-generated/`, is
   analyzed when it runs on its own, for example with `-pl api-generated`, and may report violations there. Add an
   `exclude` relative to the module, such as `src/main/java/**`, in that module's plugin configuration to keep it out.
+
+### Changed
+
+- CI caches the checksum-verified Maven distribution, falls back to the Apache mirrors, and retries Maven Central
+  dependency resolution on HTTP 429 (#136).
+- Removed `MIGRATING.md` (#140).
 
 ## 2.0.2 - 2026-11-15
 

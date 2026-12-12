@@ -57,9 +57,9 @@ Within 3.x, existing names and meanings will not change incompatibly. Additions
 must preserve correct existing configurations and report consumers. Human-readable
 text is intended for people and is not a stable machine schema.
 
-Version 3.0.0 changes which code the Maven plugin analyzes when a build does not
-include the project at its root folder. The [changelog](CHANGELOG.md) lists the
-upgrade notes.
+Version 3.0.0 changes which code the Maven plugin analyzes in multi-module builds,
+including some root builds. See [analyzed folder in multi-module builds](#analyzed-folder-in-multi-module-builds)
+and the upgrade notes in the [changelog](CHANGELOG.md).
 
 Version 2.0.0 adopts JToon 3.0.0 semantics. Empty and populated report
 fixtures retain their field names and meanings; consumers must review encoding
