@@ -1,8 +1,9 @@
-# Dependency selection for cognitive-java 2.0.2
+# Dependency selection for cognitive-java 3.0.0
 
-This maintenance release retains the Java 21 baseline established in issue #118
-on 2026-10-17 and includes the compatible updates from issues #123, #125, and #127.
-The previous Java 17 and v1 reporting constraints are superseded on `main`.
+This major release changes which code the Maven plugin analyzes (#137). It retains
+the Java 21 baseline established in issue #118 on 2026-10-17 and includes the
+compatible updates from issues #123, #125, and #127. The previous Java 17 and v1
+reporting constraints are superseded on `main`.
 
 ## Runtime and build compatibility
 
