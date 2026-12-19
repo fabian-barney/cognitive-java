@@ -1,5 +1,12 @@
 # Dependency and build-tool audit
 
+## Maintenance refresh — 2026-12-19
+
+Issue #144 aligns the Maven and Gradle builds on Jackson BOM 3.3.1.
+Jackson Core and Databind target Java 17 or earlier, and JToon 3.0.2 keeps
+the consumer minimum at Java 21. Error Prone 2.54.0 requires JDK 21 for
+analysis. It remains a build dependency alongside NullAway 0.14.4.
+
 ## Maintenance refresh — 2026-11-21
 
 Issue #134 selects JToon 3.0.2 and Jackson BOM 3.3.0 while retaining
