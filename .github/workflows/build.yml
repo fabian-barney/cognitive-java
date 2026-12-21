@@ -108,6 +108,29 @@ jobs:
           path: ~/.m2/repository
           if-no-files-found: error
 
+  gradle-dependencies:
+    name: build / Gradle plugin dependencies
+    runs-on: ubuntu-latest
+
+    # The only job that saves the gradle-plugin build's dependency cache. The jobs that build the
+    # plugin restore it and run Gradle offline where the workflow owns the command (#148). It does
+    # not touch the shared Maven cache, which only the build job saves.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          problem-matcher: true
+
+      - name: Prime Gradle plugin dependencies
+        uses: ./.github/actions/gradle-plugin-dependencies
+        with:
+          mode: prime
+
   test-unit:
     name: test / unit
     runs-on: ubuntu-latest
@@ -270,6 +293,7 @@ jobs:
     needs:
       - build
       - test-unit
+      - gradle-dependencies
 
     steps:
       - name: Checkout
@@ -306,6 +330,14 @@ jobs:
             -Dartifact="media.barney:crap-java-cli:${crap_java_version}:jar" \
             -DoutputDirectory=target/crap-java-gate
           echo "CRAP_JAVA_VERSION=${crap_java_version}" >> "$GITHUB_ENV"
+
+      # The crap-java CLI builds the Gradle command itself, so this gate cannot add --offline. Its
+      # Gradle build reads the restored cache; only artifacts the cache lacks still come from Maven
+      # Central. The plugin's TestKit fixture builds resolve no dependencies.
+      - name: Restore Gradle plugin dependencies
+        uses: ./.github/actions/gradle-plugin-dependencies
+        with:
+          mode: restore
 
       - name: Set up Gradle wrapper permissions
         run: chmod +x gradle-plugin/gradlew
@@ -611,6 +643,7 @@ jobs:
     needs:
       - build
       - test-unit
+      - gradle-dependencies
 
     steps:
       - name: Checkout
@@ -638,12 +671,17 @@ jobs:
       - name: Build core jar for NullAway gate
         run: mvn --version && mvn -B -ntp -P!quality-gates-all -pl core -am -DskipTests package
 
+      - name: Restore Gradle plugin dependencies
+        uses: ./.github/actions/gradle-plugin-dependencies
+        with:
+          mode: restore
+
       - name: Set up Gradle wrapper permissions
         run: chmod +x gradle-plugin/gradlew
 
       - name: Run NullAway gate for gradle-plugin
         working-directory: gradle-plugin
-        run: ./gradlew -PqualityNullaway=true testClasses
+        run: ./gradlew --offline -PqualityNullaway=true testClasses
 
   quality-nullaway-maven-plugin:
     name: verify / quality-nullaway-maven-plugin / Java ${{ matrix.java }}
@@ -760,6 +798,7 @@ jobs:
     needs:
       - build
       - test-unit
+      - gradle-dependencies
 
     steps:
       - name: Checkout
@@ -787,12 +826,17 @@ jobs:
       - name: Build core jar for SpotBugs gate
         run: mvn -B -ntp -P!quality-gates-all -pl core -am -o -DskipTests package
 
+      - name: Restore Gradle plugin dependencies
+        uses: ./.github/actions/gradle-plugin-dependencies
+        with:
+          mode: restore
+
       - name: Set up Gradle wrapper permissions
         run: chmod +x gradle-plugin/gradlew
 
       - name: Run SpotBugs gate for gradle-plugin
         working-directory: gradle-plugin
-        run: ./gradlew spotbugsMain
+        run: ./gradlew --offline spotbugsMain
 
   quality-spotbugs-maven-plugin:
     name: verify / quality-spotbugs-maven-plugin
@@ -852,6 +896,7 @@ jobs:
       - quality-spotbugs-cli
       - quality-spotbugs-gradle-plugin
       - quality-spotbugs-maven-plugin
+      - gradle-dependencies
     env:
       MAVEN_CENTRAL_TOKEN_USERNAME: preflight-token-user
       MAVEN_CENTRAL_TOKEN_PASSWORD: preflight-token-password
@@ -922,12 +967,19 @@ jobs:
         shell: bash
         run: rm -rf "${PREFLIGHT_MAVEN_REPO_LOCAL}"
 
+      # build-release-payloads.sh keeps its Gradle command without --offline, because
+      # reproducibility and release.yml share it; here it runs on the restored cache.
+      - name: Restore Gradle plugin dependencies
+        uses: ./.github/actions/gradle-plugin-dependencies
+        with:
+          mode: restore
+
       - name: Set up Gradle wrapper permissions
         run: chmod +x gradle-plugin/gradlew
 
       - name: Validate Gradle plugin publication metadata
         working-directory: gradle-plugin
-        run: ./gradlew test validatePlugins publishToMavenLocal
+        run: ./gradlew --offline test validatePlugins publishToMavenLocal
 
       - name: Verify archive legal content
         run: |
@@ -943,7 +995,7 @@ jobs:
           bash .github/scripts/sign-release-assets.sh "$release_assets"
           bash .github/scripts/verify-release-assets.sh "$release_assets" \
             "$(python3 .github/scripts/project-version.py)"
-          (cd gradle-plugin && ./gradlew publishToMavenLocal)
+          (cd gradle-plugin && ./gradlew --offline publishToMavenLocal)
           python3 .github/scripts/freeze-publication-artifacts.py \
             "$(python3 .github/scripts/project-version.py)" target/verified-publication \
             --assets-directory "$release_assets"
@@ -1154,6 +1206,7 @@ jobs:
       - release-controls
       - wrapper-validation
       - build
+      - gradle-dependencies
       - test-unit
       - package
       - quality-crap-core

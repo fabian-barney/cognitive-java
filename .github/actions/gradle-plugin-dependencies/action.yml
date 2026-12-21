@@ -1,0 +1,71 @@
+name: Gradle plugin dependencies
+description: >-
+  Share one Gradle dependency cache for the gradle-plugin build across CI jobs. The prime mode
+  resolves every dependency on a cache miss and saves the cache; the restore mode restores it and
+  fails on a miss, so the jobs that build the plugin do not resolve its dependencies from Maven
+  Central themselves.
+inputs:
+  mode:
+    description: "prime (only the job that resolves and saves the cache) or restore"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check mode
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        case "$MODE" in
+          prime|restore) ;;
+          *) echo "::error::Unsupported mode '${MODE}'; use prime or restore." >&2; exit 1 ;;
+        esac
+
+    # The key covers everything that decides what the build resolves: the build files, the wrapper
+    # (Gradle version), the root POM (the build reads its dependency versions from there) and this
+    # action. Every cache step below must use the same path list.
+    - name: Restore Gradle dependency cache
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: gradle-plugin-dependencies-${{ runner.os }}-${{ hashFiles('pom.xml', 'gradle-plugin/build.gradle.kts', 'gradle-plugin/settings.gradle.kts', 'gradle-plugin/gradle.properties', 'gradle-plugin/gradle/wrapper/gradle-wrapper.properties', '.github/actions/gradle-plugin-dependencies/action.yml') }}
+        lookup-only: ${{ inputs.mode == 'prime' }}
+        fail-on-cache-miss: ${{ inputs.mode == 'restore' }}
+
+    # actions/cache archives whole directories, so Gradle's lock and cleanup state and the wrapper
+    # ZIP are deleted here instead of excluded by path. The wrapper reuses the extracted
+    # distribution as long as its .ok marker is there.
+    - name: Resolve Gradle plugin dependencies
+      if: inputs.mode == 'prime' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: gradle-plugin
+      run: |
+        chmod +x gradlew
+        ./gradlew --no-daemon -PqualityNullaway=true resolveDependencies
+        find ~/.gradle/caches/modules-2 -type f \( -name '*.lock' -o -name gc.properties \) -delete
+        find ~/.gradle/wrapper/dists -type f -name '*.zip' -delete
+
+    - name: Save Gradle dependency cache
+      if: inputs.mode == 'prime' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    # actions/cache/save only warns when it cannot save, which would leave this job green and fail
+    # every restoring job instead. Fail here, where the cause is.
+    - name: Check saved Gradle dependency cache
+      if: inputs.mode == 'prime' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+        lookup-only: true
+        fail-on-cache-miss: true
