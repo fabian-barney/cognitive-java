@@ -111,6 +111,11 @@ jobs:
   gradle-dependencies:
     name: build / Gradle plugin dependencies
     runs-on: ubuntu-latest
+    # The root POM is in this job's key and in the Maven key, so a change to it misses both. Waiting
+    # for build keeps the priming out of the Maven download burst at the start of the run. The
+    # readers also wait for test-unit, which runs alongside this job.
+    needs:
+      - build
 
     # The only job that saves the gradle-plugin build's dependency cache. The jobs that build the
     # plugin restore it and run Gradle offline where the workflow owns the command (#148). It does

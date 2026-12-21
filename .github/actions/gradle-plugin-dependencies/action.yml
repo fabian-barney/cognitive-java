@@ -35,6 +35,11 @@ runs:
         lookup-only: ${{ inputs.mode == 'prime' }}
         fail-on-cache-miss: ${{ inputs.mode == 'restore' }}
 
+    # This step is the only one that downloads the build's dependencies, so a 429 here blocks every
+    # job that restores the cache. Gradle retries each request for about 127 s
+    # (gradle-plugin/gradle.properties) and then disables the repository for the rest of the build.
+    # A new build after a pause turns it back on and keeps what the earlier attempts downloaded.
+    #
     # actions/cache archives whole directories, so Gradle's lock and cleanup state and the wrapper
     # ZIP are deleted here instead of excluded by path. The wrapper reuses the extracted
     # distribution as long as its .ok marker is there.
@@ -44,7 +49,19 @@ runs:
       working-directory: gradle-plugin
       run: |
         chmod +x gradlew
-        ./gradlew --no-daemon -PqualityNullaway=true resolveDependencies
+        max_attempts=3
+        for attempt in $(seq 1 "$max_attempts"); do
+          if ./gradlew --no-daemon -PqualityNullaway=true resolveDependencies; then
+            break
+          fi
+          if (( attempt == max_attempts )); then
+            echo "::error::Resolving the Gradle plugin's dependencies failed ${max_attempts} times." >&2
+            exit 1
+          fi
+          pause_seconds=$(( attempt * 60 ))
+          echo "::warning::Resolving the Gradle plugin's dependencies failed (attempt ${attempt} of ${max_attempts}); retrying in ${pause_seconds} s."
+          sleep "$pause_seconds"
+        done
         find ~/.gradle/caches/modules-2 -type f \( -name '*.lock' -o -name gc.properties \) -delete
         find ~/.gradle/wrapper/dists -type f -name '*.zip' -delete
 
