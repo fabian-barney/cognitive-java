@@ -224,6 +224,29 @@ if grep -Fq '      - "release/**"' "$repository_root/.github/workflows/release.y
   exit 1
 fi
 
+# release.yml repeats MAVEN_CACHE_DEPENDENCY_PATH from build.yml, because a workflow cannot read
+# another workflow's env. setup-java has no restore-keys, so a copy that drifts would silently miss
+# the cache that build saves and resolve the release from Maven Central (#146).
+cache_dependency_path_lists() {
+  # Prints each literal path list that follows a line containing $2, one list per line.
+  awk -v start="$2" '
+    index($0, start) { if (collecting) print list; collecting = 1; list = ""; next }
+    collecting && /^[[:space:]]+[^[:space:]#][^:]*$/ {
+      sub(/^[[:space:]]+/, ""); list = list (list == "" ? "" : " ") $0; next
+    }
+    collecting { print list; collecting = 0 }
+    END { if (collecting) print list }' "$1"
+}
+build_cache_paths="$(cache_dependency_path_lists "$repository_root/.github/workflows/build.yml" 'MAVEN_CACHE_DEPENDENCY_PATH: |')"
+release_cache_paths="$(cache_dependency_path_lists "$repository_root/.github/workflows/release.yml" 'cache-dependency-path: |')"
+if [[ -z "$build_cache_paths" || -z "$release_cache_paths" ]] \
+  || grep -Fxqv -- "$build_cache_paths" <<<"$release_cache_paths"; then
+  echo "Every cache-dependency-path list in release.yml must match MAVEN_CACHE_DEPENDENCY_PATH in build.yml." >&2
+  echo "build.yml: $build_cache_paths" >&2
+  echo "release.yml: $release_cache_paths" >&2
+  exit 1
+fi
+
 main_repository="$(new_repository main-source)"
 sign_tag "$main_repository" v1.0.0
 validate_source "$main_repository" v1.0.0 main >/dev/null
