@@ -8,7 +8,7 @@
 
 - Refresh compatible dependencies (#134, #144), including Jackson 3.3.1, JToon 3.0.2, Error Prone 2.54.0, NullAway
   0.14.4, and the crap-java 2.0.2 gate. The Gradle wrapper moves to 9.9.4 and CI's newest tested Maven to 3.10.3.
-- Reduce repeated downloads from Maven Central in CI. Only the build job saves the shared Maven cache (#146).
+- Reduce repeated downloads from Maven Central in CI. Only one job writes to each Maven cache key (#146).
   CI also caches Gradle plugin dependencies for reuse in offline builds (#148).
 
 ## 3.0.0 - 2026-12-12
