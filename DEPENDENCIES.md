@@ -1,4 +1,4 @@
-# Dependency selection for cognitive-java 3.0.1
+# Dependency selection for cognitive-java 3.0.2
 
 This patch updates dependencies and build tools (#134, #144). It retains the Java 21
 baseline established in #118 and the Maven plugin's module selection behavior

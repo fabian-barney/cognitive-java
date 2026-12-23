@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 3.0.2 - 2026-12-23
+
+### Changed
+
+- Carry forward the 3.0.1 maintenance updates, including Jackson 3.3.1, JToon 3.0.2, Error Prone 2.54.0,
+  NullAway 0.14.4, the crap-java 2.0.2 gate and Gradle 9.9.4. The Java 21 baseline is unchanged.
+
+### Publishing
+
+- Allow up to 60 minutes for Maven Central to confirm publication after the 3.0.1 timeout (#152).
+  Use 3.0.2 for all integrations, including the Gradle plugin.
+
 ## 3.0.1 - 2026-12-22
 
 ### Changed
@@ -10,6 +22,12 @@
   0.14.4, and the crap-java 2.0.2 gate. The Gradle wrapper moves to 9.9.4 and CI's newest tested Maven to 3.10.3.
 - Reduce repeated downloads from Maven Central in CI. Only one job writes to each Maven cache key (#146).
   CI also caches Gradle plugin dependencies for reuse in offline builds (#148).
+
+### Publishing
+
+- Maven Central received the core, CLI and Maven plugin artifacts, but the workflow timed out waiting for
+  confirmation. It stopped before publishing the Gradle plugin, GitHub downloads or attestations.
+  The signed `v3.0.1` tag and GitHub draft remain as a record of the partial release (#150).
 
 ## 3.0.0 - 2026-12-12
 
