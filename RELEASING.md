@@ -112,6 +112,11 @@ not contain the preceding stable tag.
 
 ## Verify publication
 
+The Maven publishing plugin waits up to 60 minutes for Central to confirm
+publication (`waitMaxTime` is in seconds). The entire publish job has a
+90-minute limit. If this wait expires, check the deployment and public
+coordinates before deciding whether a retry is safe.
+
 Registry downloads retry up to 80 times at 15-second intervals (about 20 minutes)
 to allow for delayed public availability after an accepted upload. Signatures,
 byte comparisons, consumers, and attestations must still verify before promotion.

@@ -16,7 +16,7 @@ with no direct Java binary or source compatibility guarantee.
 
 ## Requirements and support
 
-These requirements describe version 3.0.1.
+These requirements describe version 3.0.2.
 
 Artifacts contain Java 21-compatible bytecode. Analysis requires a full JDK
 with the `jdk.compiler` module, rather than a JRE. The supported combinations are:
@@ -75,16 +75,16 @@ for signatures, provenance, and SBOM attestations.
 
 Published artifact:
 
-- `media.barney:cognitive-java-cli:3.0.1`
+- `media.barney:cognitive-java-cli:3.0.2`
 
-Run the shaded JAR after downloading it from [Maven Central](https://repo.maven.apache.org/maven2/media/barney/cognitive-java-cli/3.0.1/cognitive-java-cli-3.0.1.jar):
+Run the shaded JAR after downloading it from [Maven Central](https://repo.maven.apache.org/maven2/media/barney/cognitive-java-cli/3.0.2/cognitive-java-cli-3.0.2.jar):
 
 ```bash
-java -jar cognitive-java-cli-3.0.1.jar [args...]
+java -jar cognitive-java-cli-3.0.2.jar [args...]
 ```
 
-The [v3.0.1 GitHub release](https://github.com/fabian-barney/cognitive-java/releases/tag/v3.0.1)
-also ships [cognitive-java-3.0.1.jar](https://github.com/fabian-barney/cognitive-java/releases/download/v3.0.1/cognitive-java-3.0.1.jar)
+The [v3.0.2 GitHub release](https://github.com/fabian-barney/cognitive-java/releases/tag/v3.0.2)
+also ships [cognitive-java-3.0.2.jar](https://github.com/fabian-barney/cognitive-java/releases/download/v3.0.2/cognitive-java-3.0.2.jar)
 with identical executable bytes. Follow [artifact verification](RELEASE-ARTIFACTS.md)
 for signed checksums, detached signatures, SBOMs, and attestations.
 
@@ -113,13 +113,13 @@ Usage:
 Examples:
 
 ```bash
-java -jar cognitive-java-cli-3.0.1.jar
-java -jar cognitive-java-cli-3.0.1.jar --changed
-java -jar cognitive-java-cli-3.0.1.jar --format json --output target/cognitive-java/report.json
-java -jar cognitive-java-cli-3.0.1.jar --format none --junit-report target/cognitive-java/TEST-cognitive-java.xml
-java -jar cognitive-java-cli-3.0.1.jar --agent
-java -jar cognitive-java-cli-3.0.1.jar --threshold 12
-java -jar cognitive-java-cli-3.0.1.jar --exclude 'module-a/**' --exclude-class '(^|.*\\.)Dagger[^.]*$'
+java -jar cognitive-java-cli-3.0.2.jar
+java -jar cognitive-java-cli-3.0.2.jar --changed
+java -jar cognitive-java-cli-3.0.2.jar --format json --output target/cognitive-java/report.json
+java -jar cognitive-java-cli-3.0.2.jar --format none --junit-report target/cognitive-java/TEST-cognitive-java.xml
+java -jar cognitive-java-cli-3.0.2.jar --agent
+java -jar cognitive-java-cli-3.0.2.jar --threshold 12
+java -jar cognitive-java-cli-3.0.2.jar --exclude 'module-a/**' --exclude-class '(^|.*\\.)Dagger[^.]*$'
 ```
 
 ## Report Behavior
@@ -167,13 +167,13 @@ Custom source roots are resolved against the analysis root. Directory traversal 
 Published plugin:
 
 - plugin id `media.barney.cognitive-java`
-- version `3.0.1`
+- version `3.0.2`
 
 Apply the plugin:
 
 ```kotlin
 plugins {
-    id("media.barney.cognitive-java") version "3.0.1"
+    id("media.barney.cognitive-java") version "3.0.2"
 }
 ```
 
@@ -209,13 +209,13 @@ cognitiveJava {
 }
 ```
 
-Published releases work through the Gradle Plugin Portal without extra `pluginManagement` configuration. The marker publication is `media.barney.cognitive-java:media.barney.cognitive-java.gradle.plugin:3.0.1` and resolves to `media.barney:cognitive-java-gradle-plugin:3.0.1`.
+Published releases work through the Gradle Plugin Portal without extra `pluginManagement` configuration. The marker publication is `media.barney.cognitive-java:media.barney.cognitive-java.gradle.plugin:3.0.2` and resolves to `media.barney:cognitive-java-gradle-plugin:3.0.2`.
 
 ## Maven Plugin
 
 Published artifact:
 
-- `media.barney:cognitive-java-maven-plugin:3.0.1`
+- `media.barney:cognitive-java-maven-plugin:3.0.2`
 
 Bind the `check` goal:
 
@@ -225,7 +225,7 @@ Bind the `check` goal:
     <plugin>
       <groupId>media.barney</groupId>
       <artifactId>cognitive-java-maven-plugin</artifactId>
-      <version>3.0.1</version>
+      <version>3.0.2</version>
       <executions>
         <execution>
           <goals>
