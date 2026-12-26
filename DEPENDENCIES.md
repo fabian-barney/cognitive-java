@@ -1,6 +1,6 @@
-# Dependency selection for cognitive-java 3.0.2
+# Dependency selection for cognitive-java
 
-This patch updates dependencies and build tools (#134, #144). It retains the Java 21
+Maintenance updates #134, #144 and #154 retain the Java 21
 baseline established in #118 and the Maven plugin's module selection behavior
 introduced in 3.0.0 (#137).
 
@@ -25,7 +25,7 @@ plugin prereleases are excluded; Java 27 remains unverified.
 | Jackson BOM / implementations | 3.3.1 | One implementation family shared with JToon |
 | Jackson annotations | 2.23 | Shared upstream namespace intentionally remains com.fasterxml.jackson |
 | Woodstox / stax2-api | 7.3.0 / 4.3.2 | Explicitly align Maven and Gradle XML runtimes |
-| crap-java | 2.0.2 | Published Java 21 gate; retain strict thresholds |
+| crap-java | 2.0.3 | Published Java 21 gate; retain strict thresholds |
 | SpotBugs engine / Maven plugin | 4.10.5 / 4.10.5.0 | Fix valid new findings |
 | SpotBugs Gradle plugin | 6.5.15 | Current integration |
 | Gradle Plugin Publish | 2.2.1 | Verify signed publication locally without upload |
@@ -45,7 +45,7 @@ implementation classes.
 
 Use JUnit 6.1.3, JSpecify 1.0.1, Error Prone 2.54.0, NullAway 0.14.4,
 JaCoCo 0.8.16, Enforcer 3.7.0, Compiler 3.16.0, Surefire 3.6.1, JAR 3.5.1,
-Shade 3.6.2, Antrun 3.2.0, Source 3.4.0, Javadoc 3.12.0, GPG 3.2.8,
+Shade 3.6.2, Antrun 3.2.0, Source 3.5.0, Javadoc 3.12.0, GPG 3.2.8,
 Invoker 3.10.1, CycloneDX Maven 2.9.3, and Error Prone Gradle 5.2.0.
 Fixture versions are filtered from the parent; Gradle reads the parent's JaCoCo version.
 Current checkout/artifact/attest Action pins are retained; the Gradle Actions move to v6.5.0.
