@@ -1,5 +1,12 @@
 # Dependency and build-tool audit
 
+## Maintenance refresh — 2026-12-26
+
+Issue #154 updates the Maven Source Plugin to 3.5.0. Its Maven 3.9.0
+requirement fits the existing 3.9.16 minimum. The release profile still uses
+jar-no-fork. Java 21 bytecode and the runtime graph stay unchanged.
+The CRAP Maven gate moves to 2.0.3 with its existing thresholds.
+
 ## Maintenance refresh — 2026-12-19
 
 Issue #144 aligns the Maven and Gradle builds on Jackson BOM 3.3.1.
